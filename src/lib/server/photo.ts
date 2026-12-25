@@ -86,17 +86,21 @@ export function readLabel(reply: unknown): Partial<Drink> {
   });
 }
 
-/** Asks each model in turn until one answers with JSON. */
+/**
+ * Asks each model in turn until one answers with JSON. Labels only go to the first: in tests
+ * the faster backup got packs right but made up numbers. Small print takes longer to read.
+ */
 export async function ask(
   vision: NonNullable<Config['vision']>,
   { mode, image }: z.infer<typeof Photo>,
   drinks: Listed[],
 ): Promise<{ matches: string[]; seen: Partial<Drink> }> {
-  for (const model of vision.models) {
+  const label = mode === 'label';
+  for (const model of label ? vision.models.slice(0, 1) : vision.models) {
     try {
       const response = await fetch(vision.url.replace(/\/$/, '') + '/chat/completions', {
         method: 'POST',
-        signal: AbortSignal.timeout(25_000),
+        signal: AbortSignal.timeout(label ? 80_000 : 25_000),
         headers: {
           'content-type': 'application/json',
           ...(vision.key && { authorization: `Bearer ${vision.key}` }),

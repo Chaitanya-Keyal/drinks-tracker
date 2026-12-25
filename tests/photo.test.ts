@@ -31,6 +31,8 @@ test('a backup model answers when the first fails, without logging the providerâ
   expect(found.matches).toEqual(['peach', 'berry']);
   expect(JSON.stringify(warn.mock.calls)).not.toContain('secret');
   expect(ask(vision('broken'), { mode: 'pack', image }, drinks)).rejects.toThrow();
+  // A label is never read by the backup.
+  expect(ask(vision('broken', 'good'), { mode: 'label', image }, drinks)).rejects.toThrow();
   warn.mockRestore();
 });
 test('only reasonably sized pictures are accepted', () => {

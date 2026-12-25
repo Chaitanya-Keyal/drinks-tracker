@@ -54,7 +54,7 @@
         await shrink(image, reading ? 1600 : 1024),
       );
       if (turn !== latest) return;
-      if (reading) create({ ...found!.seen, ...result.seen }, barcode);
+      if (reading) create({ ...result.seen, ...found!.seen }, barcode);
       else found = result;
     } catch (error) {
       if (turn === latest) problem = (error as Error).message;
