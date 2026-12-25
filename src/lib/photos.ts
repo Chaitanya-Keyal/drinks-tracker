@@ -17,7 +17,7 @@ function flipkart(page: string, file: string, size: [number, number] = [1500, 15
     size,
   };
 }
-function cutout(link: Link, edge: string) {
+function cutout(link: Link, edge: string, flat = false) {
   const points = edge.split(' ').map((p) => p.split(',').map(Number));
   const xs = points.map((p) => p[0]);
   const ys = points.map((p) => p[1]);
@@ -29,6 +29,7 @@ function cutout(link: Link, edge: string) {
   };
   return {
     ...link,
+    flat,
     size: link.size ?? [1000, 1000],
     box: [x, y, Math.max(...xs) - x, Math.max(...ys) - y],
     outline:
@@ -78,6 +79,7 @@ export const photos: Record<string, ReturnType<typeof cutout>> = {
       [1500, 1340],
     ),
     '199,108 230,103 397,98 565,103 594,108 595,118 603,135 625,155 640,172 644,195 644,1256 625,1268 595,1282 586,1298 540,1308 397,1314 255,1308 207,1298 196,1282 168,1268 149,1256 149,195 153,172 168,155 190,135 199,118',
+    true,
   ),
   zero: cutout(
     flipkart(
@@ -86,6 +88,7 @@ export const photos: Record<string, ReturnType<typeof cutout>> = {
       [1500, 676],
     ),
     '681,4 695,1 755,0 815,1 830,4 830,9 835,15 845,24 849,34 850,45 850,442 837,449 829,458 810,462 755,466 700,462 682,458 674,449 662,442 662,45 663,34 667,25 677,15 681,9',
+    true,
   ),
   diet: cutout(
     flipkart(
@@ -93,6 +96,7 @@ export const photos: Record<string, ReturnType<typeof cutout>> = {
       'aerated-drink/4/o/f/-original-imahrjkpnv6fedvg.jpeg',
     ),
     '185,162 205,150 260,140 400,135 560,141 595,150 607,161 608,184 611,205 621,245 628,270 629,300 628,1305 621,1325 605,1340 599,1353 575,1364 400,1370 240,1365 194,1354 188,1340 169,1322 162,1300 162,290 164,268 173,245 187,205 183,184',
+    true,
   ),
   lime: cutout(
     blinkit(582163, 'd3b911b6-1215-4aa5-b7cb-9015ebf9183c.png'),

@@ -6,19 +6,20 @@
   let failed = $state('');
   const photo = $derived(photos[drink.id]);
   // Height and width in mm. Every pack is drawn to this one scale, whatever its photo's
-  // proportions. Cans use published sizes; the bottles are estimates.
+  // proportions. Can heights are published ones; widths are the visible width in straight-on
+  // photos, a touch under the nominal diameter. The bottles are estimates.
   const [tall, wide] = $derived(
     drink.brand === 'Paper Boat'
       ? drink.ml > 400
         ? [240, 65]
         : [165, 54]
       : drink.ml >= 500
-        ? [168, 66.5]
+        ? [168, 65]
         : drink.ml >= 350
-          ? [156.6, 58]
+          ? [156.6, 56]
           : drink.ml >= 330
-            ? [145.4, 58]
-            : [135, 58],
+            ? [145.4, 55.5]
+            : [135, 55.5],
   );
 </script>
 
@@ -37,10 +38,27 @@
           href={photo.src}
           width={photo.size[0]}
           height={photo.size[1]}
+          class={{ flat: photo.flat }}
           clip-path="url(#{id})"
           onerror={() => (failed = photo.src)}
         />
       {/key}
+      {#if photo.flat}
+        <linearGradient id="{id}-round">
+          <stop offset="0" stop-color="#000" stop-opacity=".58" />
+          <stop offset=".045" stop-color="#000" stop-opacity=".34" />
+          <stop offset=".14" stop-color="#000" stop-opacity=".1" />
+          <stop offset=".2" stop-color="#fff" stop-opacity=".12" />
+          <stop offset=".27" stop-color="#fff" stop-opacity=".34" />
+          <stop offset=".34" stop-color="#fff" stop-opacity=".06" />
+          <stop offset=".6" stop-color="#000" stop-opacity="0" />
+          <stop offset=".84" stop-color="#000" stop-opacity=".2" />
+          <stop offset=".93" stop-color="#000" stop-opacity=".34" />
+          <stop offset=".965" stop-color="#fff" stop-opacity=".1" />
+          <stop offset="1" stop-color="#000" stop-opacity=".55" />
+        </linearGradient>
+        <path d={photo.outline} fill="url(#{id}-round)" />
+      {/if}
     </svg>
   {:else}
     <span class="offline"></span>
@@ -64,6 +82,10 @@
     display: block;
     height: var(--h);
     width: var(--w);
+  }
+  /* Some listings use evenly lit renders; give those the depth the real photos have. */
+  .flat {
+    filter: contrast(1.14) saturate(1.05);
   }
   .offline {
     width: var(--w);
