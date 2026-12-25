@@ -1,33 +1,12 @@
 <script lang="ts">
   import { asset } from '$app/paths';
-  import type { Drink } from './drinks';
+  import { packSize, type Drink } from './drinks';
   let { drink }: { drink: Drink } = $props();
   // Transparent cut-outs named by drink id. A drink without one gets a plain coloured can.
   const src = $derived(asset(`packs/${drink.id}.webp` as Parameters<typeof asset>[0]));
   let missing = $state('');
-  // Height and width in mm. Every pack is drawn to this one scale, whatever its photo's
-  // proportions. Can heights are published ones; widths are the visible width in straight-on
-  // photos, a touch under the nominal diameter. The bottles are estimates.
   const bottle = $derived(drink.pack ? drink.pack === 'bottle' : drink.brand === 'Paper Boat');
-  const [tall, wide] = $derived(
-    bottle
-      ? drink.ml > 400
-        ? [240, 65]
-        : [165, 54]
-      : drink.pack === 'carton'
-        ? drink.ml > 500
-          ? [195, 70]
-          : [120, 48]
-        : drink.ml >= 500
-          ? [168, 65]
-          : drink.ml >= 350
-            ? [156.6, 56]
-            : drink.ml >= 330
-              ? [145.4, 55.5]
-              : drink.ml >= 300
-                ? [135, 55.5]
-                : [133, 52],
-  );
+  const [tall, wide] = $derived(packSize(drink));
 </script>
 
 <span
