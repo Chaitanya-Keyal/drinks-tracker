@@ -1,12 +1,20 @@
-// Photos are linked from shop listings, not copied. Most are styled scenes, so each one
-// carries the traced edge of its pack in the photo's own 1000 x 1000 space. Pack.svelte
-// zooms to `box` and clips to `outline`, which leaves just the can or bottle.
+// Photos are linked from shop listings, not copied. Each carries the traced edge of its
+// pack in the photo's own pixels. Pack.svelte zooms to `box` and clips to `outline`, which
+// leaves just the can or bottle. Pick straight-on photos so the shelf shares one viewpoint;
+// where a lid is seen slightly from above, trace along its front rim.
 // Never infer volume or nutrition from a photo.
-type Link = { source: string; src: string };
+type Link = { source: string; src: string; size?: [number, number] };
 function blinkit(product: number, file: string): Link {
   return {
     source: `https://blinkit.com/prn/x/prid/${product}`,
     src: `https://cdn.grofers.com/da/cms-assets/cms/product/${file}`,
+  };
+}
+function flipkart(page: string, file: string, size: [number, number] = [1500, 1500]): Link {
+  return {
+    source: `https://www.flipkart.com/${page}`,
+    src: `https://rukmini1.flixcart.com/image/1500/1500/xif0q/${file}?q=90`,
+    size,
   };
 }
 function cutout(link: Link, edge: string) {
@@ -21,6 +29,7 @@ function cutout(link: Link, edge: string) {
   };
   return {
     ...link,
+    size: link.size ?? [1000, 1000],
     box: [x, y, Math.max(...xs) - x, Math.max(...ys) - y],
     outline:
       `M${middle(points.length - 1)}` +
@@ -28,55 +37,62 @@ function cutout(link: Link, edge: string) {
       'Z',
   };
 }
+// These two are already transparent, so the edge is the bounding box.
+const ultra = cutout(
+  flipkart(
+    'monster-ultra-energy-drink/p/itmf002de950bced',
+    'energy-sport-drink-mix/o/u/r/-enriched-transparent-1-original-imahqnhez3dkz9vf.png',
+  ),
+  '520,104 520,104 981,104 981,104 981,1395 981,1395 520,1395 520,1395',
+);
+const punch = cutout(
+  blinkit(736741, '0be894c4-e2c5-45d1-805b-caa0e5340813.png'),
+  '368,132 368,132 651,132 651,132 651,885 651,885 368,885 368,885',
+);
 export const photos: Record<string, ReturnType<typeof cutout>> = {
-  white: cutout(
-    {
-      source: 'https://www.flipkart.com/monster-ultra-energy-drink/p/itmf002de950bced',
-      src: 'https://rukmini1.flixcart.com/image/1500/1500/xif0q/energy-sport-drink-mix/o/u/r/-enriched-transparent-1-original-imahqnhez3dkz9vf.png?q=90',
-    },
-    // Already transparent, so the edge is its bounding box.
-    '346,69 346,69 655,69 655,69 655,931 655,931 346,931 346,931',
-  ),
-  'white-xl': cutout(
-    blinkit(710409, '4bc283b4-4ef6-4584-a762-5b8c948c3840.jpg'),
-    '316,66 350,53 431,49 515,54 548,67 554,90 566,112 578,135 584,160 583,788 562,804 520,812 431,808 360,801 300,793 281,783 279,160 285,135 298,112 310,90',
-  ),
+  white: ultra,
+  // The 500 ml can carries the same artwork.
+  'white-xl': ultra,
   black: cutout(
     blinkit(403174, 'f78399a1-786a-4a03-8164-c98ba1fa2e0c.jpg'),
     '376,146 390,143 500,141 610,143 622,146 620,158 632,195 632,830 614,848 600,855 500,859 400,855 385,848 367,830 367,195 380,158',
   ),
-  // Already transparent, so the edge is its bounding box.
-  pink: cutout(
-    blinkit(736741, '0be894c4-e2c5-45d1-805b-caa0e5340813.png'),
-    '368,132 368,132 651,132 651,132 651,885 651,885 368,885 368,885',
-  ),
-  'pink-xl': cutout(
-    blinkit(516699, 'rc-upload-1775574782073-298.png'),
-    '588,238 620,235 690,234 755,235 785,238 789,250 801,290 804,320 803,810 792,830 765,842 690,847 612,842 583,830 571,810 570,320 573,290 584,250',
-  ),
+  pink: punch,
+  'pink-xl': punch,
   mango: cutout(
     blinkit(516698, 'rc-upload-1776257268034-112.png'),
-    '600,176 640,168 705,166 770,168 812,176 816,190 824,205 835,233 834,801 818,826 775,849 703,861 632,849 589,827 571,801 571,233 584,205 595,190',
+    '598,183 600,182 812,182 814,183 816,192 824,205 835,233 834,801 818,826 775,849 703,861 632,849 589,827 571,801 571,233 584,205 595,192',
   ),
   berry: cutout(
     blinkit(746850, 'cce3f627-0c40-49a3-85d2-171f9936088f.png'),
-    '381,149 387,143 415,137 500,134 585,137 613,143 619,149 616,162 627,185 637,215 639,240 638,804 615,827 598,838 570,848 500,853 430,848 400,838 385,827 362,804 361,240 363,215 373,185 384,162',
+    '382,157 384,156 616,156 618,157 616,165 627,185 637,215 639,240 638,804 615,827 598,838 570,848 500,853 430,848 400,838 385,827 362,804 361,240 363,215 373,185 384,165',
   ),
   peach: cutout(
     blinkit(697726, '453c20f7-bdd0-4a00-927e-156de238313f.png'),
-    '377,151 384,143 420,135 500,132 580,135 615,143 622,151 619,164 632,190 642,225 643,820 628,838 606,853 580,862 500,868 420,862 395,853 372,838 357,820 357,225 367,190 381,164',
+    '378,155 380,154 619,154 621,155 619,164 632,190 642,225 643,820 628,838 606,853 580,862 500,868 420,862 395,853 372,838 357,820 357,225 367,190 381,164',
   ),
   red: cutout(
-    blinkit(17678, '851df3cc-3022-40c8-a436-6c6c65491deb.png'),
-    '389,206 396,188 412,171 440,158 500,150 560,160 590,176 610,196 623,222 631,260 643,400 653,700 654,815 648,832 630,838 510,840 390,837 373,832 367,815 368,700 375,420 384,260',
+    flipkart(
+      'coca-cola-original-taste-soft-drink-can/p/itm0c67cee021b1b',
+      'aerated-drink/b/7/f/-original-imahst84jwwfvjcv.jpeg',
+      [1500, 1340],
+    ),
+    '199,108 230,103 397,98 565,103 594,108 595,118 603,135 625,155 640,172 644,195 644,1256 625,1268 595,1282 586,1298 540,1308 397,1314 255,1308 207,1298 196,1282 168,1268 149,1256 149,195 153,172 168,155 190,135 199,118',
   ),
   zero: cutout(
-    blinkit(15286, '32e823bd-3181-4ede-af24-21b245bc833e.png'),
-    '383,203 392,180 410,158 447,142 507,136 565,142 604,159 620,180 628,202 634,260 644,400 654,540 659,700 658,832 648,848 620,853 510,854 395,853 370,848 360,832 361,760 364,600 372,400 379,260',
+    flipkart(
+      'coca-cola-zero-sugar-no-calories-soft-drink-can/p/itm81e46ce1a64f9',
+      'aerated-drink/5/8/k/-original-imahzwfkfy6y4teg.jpeg',
+      [1500, 676],
+    ),
+    '681,4 695,1 755,0 815,1 830,4 830,9 835,15 845,24 849,34 850,45 850,442 837,449 829,458 810,462 755,466 700,462 682,458 674,449 662,442 662,45 663,34 667,25 677,15 681,9',
   ),
   diet: cutout(
-    blinkit(206598, '83b37878-5b24-469f-819c-3e1390cad7f2.png'),
-    '380,176 386,163 400,149 420,141 450,135 498,132 540,135 575,143 597,153 611,167 615,178 613,190 622,208 628,225 630,250 636,500 639,800 638,835 630,850 621,857 560,852 498,846 440,850 380,857 372,856 362,845 358,830 359,790 363,500 366,250 370,225 376,208 383,192',
+    flipkart(
+      'diet-coke-330ml-can-cola-sparkling-soft-drink-company/p/itm5cfd677e3643e',
+      'aerated-drink/4/o/f/-original-imahrjkpnv6fedvg.jpeg',
+    ),
+    '185,162 205,150 260,140 400,135 560,141 595,150 607,161 608,184 611,205 621,245 628,270 629,300 628,1305 621,1325 605,1340 599,1353 575,1364 400,1370 240,1365 194,1354 188,1340 169,1322 162,1300 162,290 164,268 173,245 187,205 183,184',
   ),
   lime: cutout(
     blinkit(582163, 'd3b911b6-1215-4aa5-b7cb-9015ebf9183c.png'),

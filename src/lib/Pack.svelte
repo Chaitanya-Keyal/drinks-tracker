@@ -5,8 +5,6 @@
   const id = $props.id();
   let failed = $state('');
   const photo = $derived(photos[drink.id]);
-  // These two were shot from below, so the can narrows towards the lid.
-  const tapered = $derived(drink.id === 'red' || drink.id === 'zero');
   // Height and width in mm. Every pack is drawn to this one scale, whatever its photo's
   // proportions. Cans use published sizes; the bottles are estimates.
   const [tall, wide] = $derived(
@@ -32,13 +30,13 @@
   style:--wide={wide / 156.6}
 >
   {#if photo && failed !== photo.src}
-    <svg class={{ tapered }} viewBox={photo.box.join(' ')} preserveAspectRatio="none">
+    <svg viewBox={photo.box.join(' ')} preserveAspectRatio="none">
       <clipPath {id}><path d={photo.outline} /></clipPath>
       {#key photo.src}
         <image
           href={photo.src}
-          width="1000"
-          height="1000"
+          width={photo.size[0]}
+          height={photo.size[1]}
           clip-path="url(#{id})"
           onerror={() => (failed = photo.src)}
         />
@@ -66,12 +64,6 @@
     display: block;
     height: var(--h);
     width: var(--w);
-  }
-  /* Tilt the lid forward to square up the sides; the shorter box offsets the added height. */
-  .tapered {
-    height: calc(var(--h) * 0.85);
-    transform: perspective(var(--h)) rotateX(-11deg);
-    transform-origin: bottom;
   }
   .offline {
     width: var(--w);

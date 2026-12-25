@@ -319,8 +319,8 @@
   {#if sheet === 'Image credits'}
     <p>
       Pack photos are linked from Blinkit and Flipkart for identification. Packaging can vary by
-      market and size. Green Apple shows the larger bottle. Names and images belong to their
-      respective owners.
+      market and size. Green Apple shows the larger bottle, and the 500 ml Ultra White and Pipeline
+      Punch show the 350 ml cans. Names and images belong to their respective owners.
     </p>
     {#each drinks as drink}
       <a class="item row" href={photos[drink.id].source} rel="noreferrer" target="_blank">

@@ -93,7 +93,7 @@
         max={points.length - 1}
         value={selected ?? points.length - 1}
         aria-label={title}
-        aria-valuetext={point ? `${point.label}, ${format(point.value, metric)}` : undefined}
+        aria-valuetext={`${(point ?? points[points.length - 1]).label}, ${format((point ?? points[points.length - 1]).value, metric)}`}
         oninput={(e) => (selected = e.currentTarget.valueAsNumber)}
         onfocus={() => (selected ??= points.length - 1)}
         onblur={() => (selected = null)}
@@ -108,18 +108,6 @@
       {#each ticks as tick}<span>{tick}</span>{/each}
     </div>
   </div>
-  <details>
-    <summary>View values</summary>
-    <div class="values">
-      <table>
-        <caption>{title}</caption><tbody>
-          {#each points as p}<tr>
-              <th scope="row">{p.label}</th><td>{format(p.value, metric)}</td>
-            </tr>{/each}
-        </tbody>
-      </table>
-    </div>
-  </details>
 {/if}
 
 <style>
@@ -213,27 +201,6 @@
     justify-content: space-between;
     margin: 14px -6px 0;
     color: var(--sub);
-  }
-  summary {
-    cursor: pointer;
-    font-size: 13px;
-    color: var(--sub);
-    margin-top: 14px;
-  }
-  .values {
-    max-height: 165px;
-    overflow: auto;
-  }
-  table {
-    width: 100%;
-    font-size: 14px;
-  }
-  th {
-    text-align: left;
-    font-weight: 500;
-  }
-  td {
-    text-align: right;
   }
   @media (max-width: 480px) {
     .ticks span:nth-child(even):not(:last-child) {
