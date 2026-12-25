@@ -13,7 +13,7 @@ test('local calendar days cross the year boundary at local midnight', () => {
   expect(day(-1, now)).toBe('2025-12-31');
   const current = demoEntries(now).filter((e) => e.date === day(0, now));
   expect(current.every((e) => e.time <= '00:15')).toBe(true);
-  expect(totals(current)).toEqual({ count: 3, caffeine: 135, sugar: 0, price: 225 });
+  expect(totals(current)).toEqual({ count: 3, caffeine: 138, sugar: 0, price: 235 });
 });
 
 test('the two Pipeline Punch sizes and Paper Boat flavours stay distinct', () => {

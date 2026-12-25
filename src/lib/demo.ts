@@ -23,7 +23,7 @@ function pack(
 }
 export const drinks = [
   pack('white', 'Monster', 'Ultra White', 350, 125, 105, 0, '#f2f4f3'),
-  pack('diet', 'Coca-Cola', 'Diet Coke', 300, 40, 30, 0, '#d5d8dc'),
+  pack('diet', 'Coca-Cola', 'Diet Coke', 330, 50, 33, 0, '#d5d8dc'),
   pack('lime', 'Paper Boat', 'Cranberry Lime', 600, 60, 0, 0, '#be1853'),
   pack('red', 'Coca-Cola', 'Coke', 300, 40, 29, 32, '#ed1226'),
   pack('black', 'Monster', 'Original', 350, 125, 105, 38, '#18191b'),

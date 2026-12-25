@@ -36,7 +36,7 @@ It covers packaged drinks sold in India, including imported ones, with prices in
 
 ## 4. Starter drinks and prices
 
-- **Favourites to start:** Monster Ultra White 350 ml, Diet Coke, Coke, Coke Zero, Monster Original, Monster Pipeline Punch, Paper Boat Cranberry Lime 600 ml bottle.
+- **Favourites to start:** Monster Ultra White 350 ml, Diet Coke 330 ml (₹50), Coke, Coke Zero, Monster Original, Monster Pipeline Punch, Paper Boat Cranberry Lime 600 ml bottle.
 - **Also in the list:** imported Monster flavours, Red Bull, Thums Up, Pepsi, Sprite and similar sodas, common packaged juices, canned coffees. No brewed coffee or tea.
 - **Made in India:** Monster Original, Ultra White and Pipeline Punch. Use ₹125 as the provisional price for the 350 ml cans. Check Pipeline Punch against the Indian can before publishing its label values.
 - **Imported Monster 500 ml:** ₹360 to ₹370 MRP on Blinkit, often sold at ₹299 to ₹359. That covers Pipeline Punch, Mango Loco, Peachy Keen, Fiesta Mango and Strawberry Dreams.
@@ -59,7 +59,7 @@ It covers packaged drinks sold in India, including imported ones, with prices in
 
 ## 6. Stats
 
-- **Count any drink over any period:** "Diet Coke, last 90 days: 41 cans, ₹1,640". It also works for a brand (all Monsters), a flavour or a category.
+- **Count any drink over any period:** "Diet Coke, last 90 days: 41 cans, ₹2,050". It also works for a brand (all Monsters), a flavour or a category.
 - **Day, week, month, year or custom dates** for caffeine, sugar, spend and count.
 - **Patterns:** time of day, most-drunk list, cost per month, days between drinks.
 - **Monthly recap:** litres, rupees, top drink, sugar avoided by picking diet.
