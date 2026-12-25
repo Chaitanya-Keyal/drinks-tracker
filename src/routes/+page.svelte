@@ -99,24 +99,6 @@
     active = existing ?? draft(d);
     open(existing ? 'Edit entry' : 'Log drink');
   }
-  // The sheet opens under a finger that's still down. Until just after it lifts, the release
-  // must not press or close anything, and the press must not select text.
-  function held(d: Drink) {
-    const lifted = new AbortController();
-    const listen = { signal: lifted.signal, capture: true, passive: false };
-    const settle = () =>
-      setTimeout(() => {
-        lifted.abort();
-        dialog.setAttribute('closedby', 'any');
-      }, 60);
-    const block = (e: Event) => e.preventDefault();
-    dialog.setAttribute('closedby', 'closerequest');
-    window.addEventListener('pointerup', settle, listen);
-    window.addEventListener('pointercancel', settle, listen);
-    window.addEventListener('touchend', block, listen);
-    window.addEventListener('contextmenu', block, listen);
-    details(d);
-  }
   function update(result: Entry[], message: string) {
     const previousPrices = { ...prices };
     const previous = entries;
@@ -235,7 +217,13 @@
   {#if page === 'Today'}
     <Totals entries={current} />
     <div class="layout">
-      <Shelf {favourites} log={quick} edit={held} manage={() => open('Edit favourites')} />
+      <Shelf
+        {favourites}
+        log={quick}
+        edit={(d) => details(d)}
+        reorder={(next) => (favourites = next)}
+        manage={() => open('Edit favourites')}
+      />
       <div class="aside stack">
         <Caffeine {entries} now={today} bind:halfLife />
         <section>
@@ -291,7 +279,13 @@
     </section>
     <Totals entries={current} />
     <div class="layout">
-      <Shelf {favourites} log={quick} edit={held} manage={() => open('Edit favourites')} />
+      <Shelf
+        {favourites}
+        log={quick}
+        edit={(d) => details(d)}
+        reorder={(next) => (favourites = next)}
+        manage={() => open('Edit favourites')}
+      />
       <section class="panel stack">
         <h2>Components</h2>
         <div class="row">
