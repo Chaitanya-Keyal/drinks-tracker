@@ -6,6 +6,18 @@ import { defineConfig } from 'vite';
 export default defineConfig({
   build: { assetsInlineLimit: Infinity },
   plugins: [
+    {
+      // The preview server keeps one etag for its whole life, so after a rebuild a reload
+      // would still show the old page. Always send the current one.
+      name: 'fresh-preview',
+      configurePreviewServer(server) {
+        server.middlewares.use((req, _res, next) => {
+          const { headers } = req as unknown as { headers: Record<string, unknown> };
+          delete headers['if-none-match'];
+          next();
+        });
+      },
+    },
     sveltekit({
       adapter: adapter(),
       output: { bundleStrategy: 'inline' },
