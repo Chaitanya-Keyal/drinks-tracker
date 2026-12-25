@@ -3,8 +3,11 @@
   import { number, type Entry } from './demo';
   import { caffeineCurve } from './insights';
   import Trend from './Trend.svelte';
-  let { entries, now }: { entries: Entry[]; now: Date } = $props();
-  let halfLife = $state(5);
+  let {
+    entries,
+    now,
+    halfLife = $bindable(5),
+  }: { entries: Entry[]; now: Date; halfLife: number } = $props();
   let info: HTMLDialogElement;
   const curve = $derived(caffeineCurve(entries, now, halfLife));
 </script>
@@ -73,6 +76,7 @@
     letter-spacing: -0.06em;
   }
   strong span {
+    margin-left: 5px;
     font-size: 22px;
     letter-spacing: -0.03em;
   }

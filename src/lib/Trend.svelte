@@ -11,7 +11,10 @@
   let selected = $state<number | null>(null);
   const max = $derived(Math.max(1, ...points.map((p) => p.value)));
   const unit = $derived(10 ** Math.floor(Math.log10(max)));
-  const ceiling = $derived((Math.ceil((max / unit) * 2) * unit) / 2);
+  const spacing = $derived(
+    Math.max(metric === 'count' ? 1 : 0.25, (Math.ceil((max / unit) * 2) * unit) / 8),
+  );
+  const ceiling = $derived(spacing * 4);
   const line = $derived(
     points.map((p) => `${p.x * 1000},${200 - (p.value / ceiling) * 200}`).join(' '),
   );
@@ -75,7 +78,7 @@
           ></i>{/each}{/if}
       {#if point}
         <div class="cross" style:left="{point.x * 100}%"></div>
-        <output style:left="clamp(70px, {point.x * 100}%, 100% - 70px)">
+        <output style:left="clamp(86px, {point.x * 100}%, 100% - 86px)">
           {point.label} · <b>{format(point.value, metric)}</b>
         </output>
       {/if}
@@ -122,14 +125,14 @@
 <style>
   .graph {
     --series: var(--chart);
-    margin: 34px 8px 0 38px;
+    margin: 38px 8px 0 40px;
     color: var(--series);
     font-size: 12px;
     font-variant-numeric: tabular-nums;
   }
   .rolling {
     --series: var(--mint);
-    margin-top: 26px;
+    margin-top: 34px;
   }
   .canvas {
     position: relative;
@@ -182,13 +185,16 @@
   }
   output {
     position: absolute;
-    top: -32px;
+    bottom: calc(100% + 5px);
     transform: translateX(-50%);
     color: var(--paper);
     background: var(--ink);
     padding: 5px 9px;
     border-radius: 9px;
-    white-space: nowrap;
+    width: max-content;
+    max-width: 100%;
+    text-align: center;
+    pointer-events: none;
     z-index: 1;
   }
   .canvas input {

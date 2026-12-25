@@ -16,6 +16,7 @@
     ArrowLeft,
   } from '@lucide/svelte';
   import { drinks, day, number, demoEntries, type Entry, type Drink } from '#lib/demo.ts';
+  import { photos } from '#lib/photos.ts';
   import Pack from '#lib/Pack.svelte';
   import Totals from '#lib/Totals.svelte';
   import Shelf from '#lib/Shelf.svelte';
@@ -33,6 +34,7 @@
   ];
   let page = $state('Today');
   let dark = $state(false);
+  let halfLife = $state(5);
   let today = $state(new Date());
   let entries = $state.raw<Entry[]>([]);
   let favourites = $state.raw(drinks.slice(0, 7));
@@ -118,6 +120,7 @@
     timeout = setTimeout(dismiss, 5000);
   }
   function save(next: Entry, usual: boolean) {
+    today = new Date();
     if (sheet === 'Edit entry')
       update(
         entries.map((e) => (e === active ? next : e)),
@@ -131,8 +134,8 @@
     update([entry, ...entries], `${d.name} logged`);
     if (matchMedia('(prefers-reduced-motion:reduce)').matches) return;
     await tick();
-    const dest = document.getElementById('today-' + current.indexOf(entry))?.querySelector('svg');
-    const start = source.querySelector('svg')?.getBoundingClientRect();
+    const dest = document.getElementById('today-' + current.indexOf(entry))?.querySelector('.pack');
+    const start = source.querySelector('.pack')?.getBoundingClientRect();
     if (!start || !dest) return;
     const end = dest.getBoundingClientRect();
     if (end.top < window.innerHeight)
@@ -152,7 +155,7 @@
 <svelte:head><title>Pulltab · Drinks tracker preview</title></svelte:head>
 {#snippet logRow(e: Entry, index: number)}
   <button class="row item" id="today-{index}" onclick={() => details(e.drink, e)}>
-    <Pack drink={e.drink} />
+    <Pack lazy={page === 'History'} drink={e.drink} />
     <span class="grow">
       {e.drink.name}<small>
         {number(e.drink.ml * e.fraction)} ml · {number(e.drink.caffeine * e.fraction)} mg caffeine
@@ -221,7 +224,7 @@
         manage={() => open('Edit favourites')}
       />
       <div class="aside stack">
-        <Caffeine {entries} now={today} />
+        <Caffeine {entries} now={today} bind:halfLife />
         <section>
           <div class="heading">
             <h2>Today’s log</h2>
@@ -261,14 +264,14 @@
     <section class="panel stack">
       <h2>Surface and type</h2>
       <div class="row tokens">
-        {#each ['paper', 'wash', 'cold', 'ink', 'sub', 'accent', 'chart'] as token}<span>
+        {#each ['paper', 'wash', 'cold', 'ink', 'sub', 'accent', 'chart', 'mint'] as token}<span>
             <i style:background="var(--{token})"></i>{token}
           </span>{/each}
       </div>
-      <h1>DM Sans · 36</h1>
+      <h1>DM Sans · 40</h1>
       <h2>Shelf heading · 22</h2>
       <div>Drink name · 16<small>Pack size · 13</small></div>
-      <p>4 px spacing scale · 20 px panels · 44 px minimum controls · 160 ms press feedback</p>
+      <p>4 px spacing scale · 22 px panels · 44 px minimum controls · 160 ms press feedback</p>
     </section>
     <Totals entries={current} />
     <div class="layout">
@@ -294,7 +297,8 @@
     </div>
   {/if}
   <footer class="heading">
-    <span>Preview · Sample data resets on reload</span><button
+    <span>Preview · Sample data resets on reload</span>
+    <button class="link" onclick={() => open('Image credits')}>Image credits</button><button
       class="link"
       onclick={() => navigate(page === 'Design system' ? 'Today' : 'Design system')}
     >
@@ -312,7 +316,18 @@
     <h1 id="sheet-title">{sheet}</h1>
     <button class="icon" aria-label="Close" onclick={() => dialog.close()}><X /></button>
   </div>
-  {#if sheet === 'Edit favourites' || sheet === 'Add drink'}
+  {#if sheet === 'Image credits'}
+    <p>
+      Pack photos are linked from Blinkit for identification. Packaging can vary by market and size.
+      Ultra White and Green Apple use representative flavour photos. Names and images belong to
+      their respective owners.
+    </p>
+    {#each drinks as drink}
+      <a class="item row" href={photos[drink.id].source} rel="noreferrer" target="_blank">
+        <Pack {drink} />{drink.brand} · {drink.name} · {drink.ml} ml
+      </a>
+    {/each}
+  {:else if sheet === 'Edit favourites' || sheet === 'Add drink'}
     <Picker
       {prices}
       {favourites}

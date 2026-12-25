@@ -80,9 +80,9 @@ It covers packaged drinks sold in India, including imported ones, with prices in
 - **The cans are the interface.** Home is a lit fridge shelf with your favourites standing on it as real cans. Tap one and it moves to today's row.
 - **Stats use cans too.** A month is a wall of what you drank, so "how many Monsters" is visible before you read a number.
 - **Everything else stays quiet.** The colour comes from the cans. The background is a cold fridge white with dark blue-black text, and dark mode is the fridge with the light off.
-- **Real pictures of each drink,** cut out from the background and lit the same way so they look like one set. Use licensed product images or opt-in uploads, with attribution where required.
-- **Drawn cans as the fallback,** in the flavour's colours, for any drink without a good picture.
-- **Brand logos and product shots stay out of the public repo,** because the brands own them. The repo ships the drawn cans, and the real pictures live with the hosted app's data.
+- **Real product photos** of each drink, linked from shop listings and credited in the app. The image files are not copied into this repo.
+- **Plain coloured cans as the fallback,** when a photo is missing or the phone is offline.
+- **No browser-default pickers.** Dates, filters and amounts use the app's own controls.
 - **Design system first:** colours, type, spacing, motion and every component on one page in the app. Screens use only those parts.
 - **You approve a clickable mock-up** of home, add and stats before I build any of them.
 

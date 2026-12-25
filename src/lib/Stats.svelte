@@ -25,6 +25,7 @@
     search = $state('');
   let metric = $state<Metric>('count');
   let picker: HTMLDialogElement;
+  let expanded = $state(false);
   const keys = Object.keys(metrics) as Metric[];
   const icons = { count: GlassWater, price: Wallet, caffeine: Zap, sugar: Box };
   const switches = keys.map((key) => ({ key, Icon: icons[key] }));
@@ -61,64 +62,79 @@
 </script>
 
 <div class="stats stack">
-  <div class="heading title">
-    <h1>Stats</h1>
-    <button
-      class="filter"
-      aria-label="Drink or brand"
-      onclick={() => {
-        search = '';
-        picker.showModal();
-      }}
-    >
-      {product ? product.name + ' · ' + product.ml + ' ml' : choice || 'All drinks'}<ChevronDown
-        size={17}
-      />
-    </button>
-  </div>
-  <div class="controls">
-    <div class="segmented" role="group" aria-label="Period">
-      {#each presets as n}<button
-          aria-pressed={range === n}
-          aria-label={n === 1 ? 'Today' : `Last ${n} days`}
-          onclick={() => (range = n)}
-        >
-          {n === 1 ? 'Today' : n === 365 ? '1Y' : n + 'D'}
-        </button>{/each}
+  <div class="bar">
+    <div class="heading title">
+      <h1>Stats</h1>
       <button
-        aria-label="Custom dates"
-        aria-pressed={!range}
+        class="filter"
+        aria-label="Drink or brand"
         onclick={() => {
-          start ||= day(-29, today);
-          end ||= day(0, today);
-          range = 0;
+          search = '';
+          picker.showModal();
         }}
       >
-        <CalendarDays size={17} />
+        {product ? product.name + ' · ' + product.ml + ' ml' : choice || 'All drinks'}<ChevronDown
+          size={17}
+        />
       </button>
     </div>
-    {#if range}<small>{shortDate(since)} – {shortDate(until)} {until.slice(0, 4)}</small>
-    {:else}<div class="row dates">
-        <Calendar label="From" bind:value={start} max={end} /><Calendar
-          label="To"
-          bind:value={end}
-          min={start}
-        />
-      </div>{/if}
+    <div class="controls">
+      <div class="segmented" role="group" aria-label="Period">
+        {#each presets as n}<button
+            aria-pressed={range === n}
+            aria-label={n === 1 ? 'Today' : `Last ${n} days`}
+            onclick={() => (range = n)}
+          >
+            {n === 1 ? 'Today' : n === 365 ? '1Y' : n + 'D'}
+          </button>{/each}
+        <button
+          aria-label="Custom dates"
+          aria-pressed={!range}
+          onclick={() => {
+            start ||= day(-29, today);
+            end ||= day(0, today);
+            range = 0;
+          }}
+        >
+          <CalendarDays size={17} />
+        </button>
+      </div>
+      {#if range}<small>{shortDate(since)} – {shortDate(until)} {until.slice(0, 4)}</small>
+      {:else}<div class="row dates">
+          <Calendar label="From" bind:value={start} max={end} /><Calendar
+            label="To"
+            bind:value={end}
+            min={start}
+          />
+        </div>{/if}
+    </div>
   </div>
   <div class="split">
     <section class="panel trend">
-      <div class="row headline">
-        <ChartSpline size={22} />
-        <h2>
-          {metric === 'count'
-            ? 'Drinks logged'
-            : metric === 'price'
-              ? 'Total spent'
-              : metrics[metric] + ' intake'}
-        </h2>
+      <div class="overview">
+        <div>
+          <div class="row headline">
+            <ChartSpline size={22} />
+            <h2>
+              {metric === 'count'
+                ? 'Drinks logged'
+                : metric === 'price'
+                  ? 'Total spent'
+                  : metrics[metric] + ' intake'}
+            </h2>
+          </div>
+          <strong>{format(sums[metric], metric)}</strong>
+        </div>
+        {#if ranks.length}
+          <div class="podium" aria-hidden="true">
+            {#each ranks.slice(0, 3) as row, i (row.d.id)}<span
+                style:--offset={i === 0 ? 0 : i === 1 ? -1 : 1}
+              >
+                <Pack drink={row.d} />
+              </span>{/each}
+          </div>
+        {/if}
       </div>
-      <strong>{format(sums[metric], metric)}</strong>
       <div class="measures">
         {#each switches as { key: k, Icon }}<button
             aria-pressed={k === metric}
@@ -138,7 +154,7 @@
         <h2><Trophy size={19} /> Top drinks</h2>
         <small>{metrics[metric]}</small>
       </div>
-      {#each ranks as row, index (row.d.id)}
+      {#each ranks.slice(0, expanded ? ranks.length : 6) as row, index (row.d.id)}
         <button
           class="rank row"
           onclick={() => (choice = choice === row.d.id ? '' : row.d.id)}
@@ -157,6 +173,9 @@
           </div>
         </button>
       {:else}<p>No drinks logged in this selection.</p>{/each}
+      {#if ranks.length > 6}<button class="link" onclick={() => (expanded = !expanded)}>
+          {expanded ? 'Show top six' : `See all ${ranks.length} drinks`}
+        </button>{/if}
       {#if choice}<button class="link" onclick={() => (choice = '')}>Show all drinks</button>{/if}
     </section>
   </div>
@@ -175,7 +194,7 @@
               window.scrollTo(0, 0);
             }}
           >
-            <Pack {drink} />
+            <Pack lazy {drink} />
           </button>{/each}
       </div>
     </section>
@@ -211,6 +230,94 @@
 </dialog>
 
 <style>
+  .bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    flex-wrap: wrap;
+  }
+  .bar .title {
+    gap: 24px;
+    margin: 0;
+  }
+  .bar .controls {
+    gap: 16px;
+    flex-direction: row-reverse;
+  }
+  .overview {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 12px;
+    min-height: 124px;
+    isolation: isolate;
+  }
+  .podium {
+    position: relative;
+    --size: 112px;
+    width: 185px;
+    height: var(--size);
+    flex: none;
+    display: grid;
+    place-items: center;
+    margin-right: 14px;
+  }
+  .podium::before {
+    content: '';
+    position: absolute;
+    inset: 4% 0;
+    border-radius: 60% 45% 56% 48%;
+    background:
+      repeating-radial-gradient(ellipse at 52% 50%, transparent 0 7px, #ffffff70 7px 9px), #ff9867;
+    transform: rotate(-9deg);
+  }
+  .podium span {
+    position: absolute;
+    bottom: 3px;
+    transform: translateX(calc(var(--size) * 0.39 * var(--offset)))
+      rotate(calc(14deg * var(--offset)));
+    filter: drop-shadow(0 4px 4px #2c170736);
+  }
+  .podium span:first-child {
+    z-index: 1;
+    transform: translateY(-3px) scale(1.12);
+  }
+  @media (max-width: 850px) {
+    .bar .title {
+      width: 100%;
+      gap: 8px;
+    }
+    .bar .controls {
+      width: 100%;
+      flex-direction: row;
+    }
+  }
+  @media (max-width: 620px) {
+    .overview {
+      min-height: 86px;
+    }
+    .podium {
+      --size: 72px;
+      width: 109px;
+      margin-right: 0;
+    }
+    .overview h2 {
+      font-size: 17px;
+    }
+    .overview .headline :global(svg) {
+      display: none;
+    }
+    .overview strong {
+      font-size: clamp(25px, 7.6vw, 38px);
+    }
+  }
+  @media (max-width: 360px) {
+    .podium {
+      --size: 58px;
+      width: 86px;
+    }
+  }
   .title,
   .controls,
   .line {
@@ -320,7 +427,7 @@
     width: 100%;
     text-align: left;
     gap: 12px;
-    min-height: 76px;
+    min-height: 78px;
     --size: 51px;
   }
   .rank:hover,
@@ -395,7 +502,7 @@
     }
     .measures button {
       font-size: 13px;
-      padding: 9px 1px;
+      padding: 10px 1px;
       overflow-wrap: anywhere;
       border-radius: 11px;
     }
@@ -403,8 +510,8 @@
       display: none;
     }
     .trend strong {
-      font-size: 40px;
-      margin: 4px 0 12px;
+      font-size: clamp(24px, 7.6vw, 38px);
+      margin: 4px 0 0;
     }
     .rank {
       gap: 9px;
@@ -413,7 +520,7 @@
       font-size: 14px;
     }
   }
-  @media (max-width: 370px) {
+  @media (max-width: 350px) {
     .measures {
       grid-template-columns: 1fr 1fr;
     }

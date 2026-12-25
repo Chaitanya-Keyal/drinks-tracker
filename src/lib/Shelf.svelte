@@ -65,7 +65,7 @@
     container-type: inline-size;
   }
   .shelf {
-    --size: clamp(74px, 26cqw, 126px);
+    --size: clamp(74px, 27cqw, 138px);
     --height: calc(var(--size) * 1.29);
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -83,10 +83,25 @@
     z-index: -1;
   }
   .shelf::before {
+    box-shadow: inset 0 8px 18px #1c383d24;
     background:
-      linear-gradient(to bottom, var(--cold), transparent 38%, transparent 78%, var(--cold)),
-      linear-gradient(90deg, var(--cold), transparent 15% 85%, var(--cold));
-    box-shadow: inset 0 5px 14px #39619413;
+      linear-gradient(
+        to bottom,
+        #a0b1b352 0%,
+        transparent 10%,
+        transparent 80%,
+        #54666e33 94%,
+        #f7ffff 96%,
+        #9fb6bb 100%
+      ),
+      radial-gradient(ellipse at 50% 0, #fff 8%, #e8f1f0 72%, #becdcd 115%);
+  }
+  .slot :global(.pack) {
+    mix-blend-mode: multiply;
+  }
+
+  .shelf button:focus-visible {
+    outline-color: var(--accent);
   }
   .shelf::after {
     top: var(--height);
@@ -130,21 +145,21 @@
     height: 9px;
     background: radial-gradient(ellipse, #15293460, transparent 69%);
   }
-  .slot :global(svg.pack) {
+  .slot :global(.pack) {
     transition: transform var(--speed);
     transform-origin: bottom;
   }
   .plus {
     position: absolute;
     bottom: 5px;
-    left: calc(50% + var(--size) * 0.13);
+    left: calc(50% + var(--size) * 0.16);
     width: 26px;
     height: 26px;
     border-radius: 50%;
     display: grid;
     place-items: center;
-    background: var(--paper);
-    color: var(--accent);
+    background: var(--ink);
+    color: var(--paper);
     box-shadow: 0 1px 5px #122a4f42;
   }
   .name {
@@ -161,6 +176,7 @@
     color: var(--sub);
   }
   .more .slot {
+    color: #364a49;
     align-items: center;
   }
   .more .slot::before {
@@ -172,13 +188,13 @@
     width: 48px;
     height: 48px;
     border-radius: 50%;
-    border: 1.5px dashed var(--sub);
+    border: 1.5px dashed currentColor;
   }
-  .shelf button:is(:focus-visible, :active) .slot :global(svg.pack) {
+  .shelf button:is(:focus-visible, :active) .slot :global(.pack) {
     transform: translateY(-6px) rotate(-5deg);
   }
   @media (hover: hover) {
-    .shelf button:hover .slot :global(svg.pack) {
+    .shelf button:hover .slot :global(.pack) {
       transform: translateY(-6px) rotate(-5deg);
     }
     .shelf button:hover :is(.plus, .circle) {

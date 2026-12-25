@@ -8,7 +8,6 @@ export type Drink = {
   caffeine: number;
   sugar: number;
   colour: string;
-  ink: string;
 };
 function pack(
   id: string,
@@ -19,24 +18,23 @@ function pack(
   caffeine: number,
   sugar: number,
   colour: string,
-  ink = 'white',
 ): Drink {
-  return { id, brand, name, ml, price, caffeine, sugar, colour, ink };
+  return { id, brand, name, ml, price, caffeine, sugar, colour };
 }
 export const drinks = [
-  pack('white', 'Monster', 'Ultra White', 350, 125, 105, 0, '#f2f4f3', '#22272a'),
-  pack('diet', 'Coca-Cola', 'Diet Coke', 300, 40, 30, 0, '#d5d8dc', '#d40e26'),
+  pack('white', 'Monster', 'Ultra White', 350, 125, 105, 0, '#f2f4f3'),
+  pack('diet', 'Coca-Cola', 'Diet Coke', 300, 40, 30, 0, '#d5d8dc'),
   pack('lime', 'Paper Boat', 'Cranberry Lime', 600, 60, 0, 0, '#be1853'),
   pack('red', 'Coca-Cola', 'Coke', 300, 40, 29, 32, '#ed1226'),
-  pack('black', 'Monster', 'Original', 350, 125, 105, 38, '#18191b', '#a4ea31'),
-  pack('pink', 'Monster', 'Pipeline Punch', 350, 125, 105, 30, '#ff90b0', '#82213f'),
-  pack('zero', 'Coca-Cola', 'Coke Zero', 300, 40, 29, 0, '#1d1a21', '#ff3241'),
-  pack('mango', 'Monster', 'Mango Loco', 500, 370, 160, 55, '#009abb', '#ffcb50'),
-  pack('white-xl', 'Monster', 'Ultra White', 500, 360, 160, 0, '#f2f4f3', '#22272a'),
-  pack('pink-xl', 'Monster', 'Pipeline Punch', 500, 370, 160, 43, '#ff90b0', '#82213f'),
+  pack('black', 'Monster', 'Original', 350, 125, 105, 38, '#18191b'),
+  pack('pink', 'Monster', 'Pipeline Punch', 350, 125, 105, 30, '#ff90b0'),
+  pack('zero', 'Coca-Cola', 'Coke Zero', 300, 40, 29, 0, '#1d1a21'),
+  pack('mango', 'Monster', 'Mango Loco', 500, 370, 160, 55, '#009abb'),
+  pack('white-xl', 'Monster', 'Ultra White', 500, 360, 160, 0, '#f2f4f3'),
+  pack('pink-xl', 'Monster', 'Pipeline Punch', 500, 370, 160, 43, '#ff90b0'),
   pack('apple', 'Paper Boat', 'Green Apple', 250, 20, 0, 0, '#7aa926'),
-  pack('peach', 'Monster', 'Peachy Keen', 500, 360, 160, 0, '#ffba83', '#883420'),
-  pack('berry', 'Monster', 'Strawberry Dreams', 500, 360, 160, 0, '#f8a2c7', '#811441'),
+  pack('peach', 'Monster', 'Peachy Keen', 500, 360, 160, 0, '#ffba83'),
+  pack('berry', 'Monster', 'Strawberry Dreams', 500, 360, 160, 0, '#f8a2c7'),
 ];
 export type Entry = { drink: Drink; price: number; fraction: number; date: string; time: string };
 export function day(offset = 0, from = new Date()) {
@@ -63,10 +61,20 @@ export function demoEntries(today: Date): Entry[] {
       `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`,
     );
   });
+  // A repeatable irregular sample, so changing the range doesn't regenerate history.
+  let seed = 11;
+  function random() {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    return seed / 2 ** 32;
+  }
   for (let n = 1; n < 90; n++) {
-    for (let j = 0; j < [2, 1, 3, 2, 4, 1, 0, 2][n % 8]; j++) {
+    for (let j = 0, count = Math.round(random() * 4); j < count; j++) {
       entries.push(
-        sample([1, 2, 0, 5, 1, 6, 0, 7, 8, 1, 4, 3, 0][(n * 3 + j) % 13], n, `${10 + j * 3}:15`),
+        sample(
+          [1, 2, 0, 5, 1, 6, 0, 7, 8, 1, 4, 3, 0][Math.floor(random() * 13)],
+          n,
+          `${10 + j * 3}:15`,
+        ),
       );
     }
   }
