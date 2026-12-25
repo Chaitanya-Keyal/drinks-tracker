@@ -15,4 +15,4 @@ With Bun installed, run `bun install --frozen-lockfile` and `bun run dev`, then 
 
 Run `bun run check`, `bun test` and `bun run build` to verify changes. For a phone preview, copy the generated `build/index.html` file to your device and open it in Chrome. See the [implementation plan](docs/plans/drinks-tracker.md) for later stages.
 
-Product photos in `static/packs` come from [Blinkit](https://blinkit.com) and [Flipkart](https://www.flipkart.com). They belong to their respective owners and are not covered by the MIT licence. After adding a drink to `src/lib/photos.ts`, run `bun run photos` to save its photo.
+Product photos in `static/packs` come from [Blinkit](https://blinkit.com) and [Flipkart](https://www.flipkart.com). They belong to their respective owners and are not covered by the MIT licence. Each file is named after its drink's id.

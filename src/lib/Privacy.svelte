@@ -13,9 +13,8 @@
   <h2>Credits</h2>
   <p>
     Pack photos come from <a href="https://blinkit.com" rel="noreferrer" target="_blank">Blinkit</a>
-    and <a href="https://www.flipkart.com" rel="noreferrer" target="_blank">Flipkart</a>. If one of
-    our copies doesn’t load, your browser gets it from their site instead. Brand names, logos and
-    photos belong to their owners, and Pulltab isn’t affiliated with any of them.
+    and <a href="https://www.flipkart.com" rel="noreferrer" target="_blank">Flipkart</a>. Brand
+    names, logos and photos belong to their owners, and Pulltab isn’t affiliated with any of them.
   </p>
   <p>
     Pulltab is open source. Questions or a photo you’d like removed?
