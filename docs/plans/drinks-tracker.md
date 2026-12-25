@@ -1,4 +1,4 @@
-# Drinks tracker: plan (approved)
+# Pulltab: plan (approved)
 
 An open source app for your phone's home screen. Tap a favourite or take a photo, and the drink is logged with its price, caffeine, sugar and ingredients.
 
