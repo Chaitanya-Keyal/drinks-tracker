@@ -13,8 +13,27 @@
     edit: (drink: Drink) => void;
     manage: () => void;
   } = $props();
-  // Wait for release: opening a modal under a held pointer can immediately dismiss it.
-  let pressedAt = 0;
+  // Phones send no click after a long press, so the hold is timed here. Android's own
+  // long-press event usually arrives first, along with its vibration.
+  let timer: ReturnType<typeof setTimeout>;
+  let start = { x: 0, y: 0 };
+  let held = false;
+  function press(e: PointerEvent, d: Drink) {
+    held = false;
+    clearTimeout(timer);
+    if (e.button !== 0) return;
+    start = { x: e.clientX, y: e.clientY };
+    timer = setTimeout(() => hold(d), 550);
+  }
+  function hold(d: Drink) {
+    clearTimeout(timer);
+    if (held) return;
+    held = true;
+    edit(d);
+  }
+  function move(e: PointerEvent) {
+    if (Math.hypot(e.clientX - start.x, e.clientY - start.y) > 10) clearTimeout(timer);
+  }
 </script>
 
 <section>
@@ -35,10 +54,17 @@
         {#each favourites.slice(i * 4, i * 4 + 4) as d (d.id)}
           <button
             aria-label="Log {d.name}, {d.ml} ml"
-            onpointerdown={(e) => (pressedAt = e.timeStamp)}
-            oncontextmenu={(e) => e.preventDefault()}
+            onpointerdown={(e) => press(e, d)}
+            onpointermove={move}
+            onpointerup={() => clearTimeout(timer)}
+            onpointercancel={() => clearTimeout(timer)}
+            onpointerleave={() => clearTimeout(timer)}
+            oncontextmenu={(e) => {
+              e.preventDefault();
+              if (e instanceof PointerEvent && e.pointerType === 'touch') hold(d);
+            }}
             onclick={(e) => {
-              if (e.detail > 0 && e.timeStamp - pressedAt >= 500) edit(d);
+              if (held && e.detail > 0) held = false;
               else log(d, e.currentTarget);
             }}
           >
