@@ -1,0 +1,117 @@
+<script lang="ts">
+  import { untrack } from 'svelte';
+  import { Trash2 } from '@lucide/svelte';
+  import Pack from './Pack.svelte';
+  import { day, drinks, number, type Entry, type Drink } from './demo';
+  let {
+    initial,
+    save,
+    remove,
+    prices,
+  }: {
+    initial: Entry;
+    save: (e: Entry, usual: boolean) => void;
+    remove?: () => void;
+    prices: Record<string, number>;
+  } = $props();
+  let entry = $state(untrack(() => ({ ...initial })));
+  let usual = $state(false);
+  const sizes = $derived(drinks.filter((d) => d.name === initial.drink.name));
+  function change(d: Drink) {
+    entry.drink = d;
+    entry.price = d.id === initial.drink.id ? initial.price : (prices[d.id] ?? d.price);
+  }
+</script>
+
+<form
+  onsubmit={(e) => {
+    e.preventDefault();
+    save($state.snapshot(entry), usual);
+  }}
+>
+  <div class="row">
+    <Pack drink={entry.drink} />
+    <div>
+      <h2>{entry.drink.name}</h2>
+      <small>{entry.drink.brand} · {entry.drink.ml} ml</small>
+    </div>
+  </div>
+  {#if sizes.length > 1}
+    <div class="row">
+      {#each sizes as d}<button
+          type="button"
+          class="choice"
+          aria-pressed={entry.drink.id === d.id}
+          onclick={() => change(d)}
+        >
+          {d.ml} ml · {d.ml === 350 ? 'India' : 'Import'}
+        </button>{/each}
+    </div>
+  {/if}
+  <div class="row">
+    <label>
+      Amount<select bind:value={entry.fraction}>
+        <option value={1}>Full pack</option><option value={0.75}>¾ pack</option><option value={0.5}>
+          ½ pack
+        </option><option value={0.25}>¼ pack</option>
+      </select>
+    </label>
+    <label>
+      Price paid (₹)<input
+        required
+        type="number"
+        min="0"
+        max="99999"
+        step="0.01"
+        inputmode="decimal"
+        bind:value={entry.price}
+      />
+    </label>
+  </div>
+  <label class="row"><input type="checkbox" bind:checked={usual} />Use this price next time</label>
+  <div class="row">
+    <label>Date<input type="date" required max={day()} bind:value={entry.date} /></label><label>
+      Time<input type="time" required bind:value={entry.time} />
+    </label>
+  </div>
+  <p>
+    {number(entry.drink.caffeine * entry.fraction)} mg caffeine · {number(
+      entry.drink.sugar * entry.fraction,
+    )} g sugar
+  </p>
+  <div class="row">
+    {#if remove}<button type="button" class="icon" aria-label="Delete entry" onclick={remove}>
+        <Trash2 size={20} />
+      </button>{/if}
+    <button class="primary grow">{remove ? 'Save changes' : 'Log drink'}</button>
+  </div>
+</form>
+
+<style>
+  form {
+    display: grid;
+    gap: 17px;
+    --size: 85px;
+  }
+  p {
+    margin: 0;
+  }
+  .choice,
+  label {
+    flex: 1;
+  }
+  .choice {
+    font-size: 14px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 8px;
+  }
+  .choice[aria-pressed='true'] {
+    color: var(--accent);
+    border-color: currentColor;
+    background: var(--wash);
+  }
+  .row label {
+    min-width: 0;
+  }
+</style>
