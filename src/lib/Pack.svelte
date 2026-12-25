@@ -1,17 +1,32 @@
+<script lang="ts" module>
+  import { SvelteSet } from 'svelte/reactivity';
+  // Shared by every pack, so a missing photo is only tried once.
+  const dead = new SvelteSet<string>();
+</script>
+
 <script lang="ts">
+  import { asset } from '$app/paths';
   import type { Drink } from './demo';
   import { photos } from './photos';
   let { drink }: { drink: Drink } = $props();
   const id = $props.id();
-  let failed = $state('');
   let loaded = $state('');
   const photo = $derived(photos[drink.id]);
-  // The page is prerendered, so a cached photo can load before `onload` is listening.
+  // Our saved copy, then the shop's link, then a plain coloured can.
+  const src = $derived(
+    photo &&
+      [asset(`packs/${photo.file}` as Parameters<typeof asset>[0]), photo.src].find(
+        (url) => !dead.has(url),
+      ),
+  );
+  // Read from the element: by the time an event arrives, `src` may have moved on.
+  const address = (image: Element) => (image as SVGImageElement).href.baseVal;
+  // The page is prerendered, so a photo can load or fail before the events are listened for.
   function arrived(image: SVGImageElement & { decode?: () => Promise<void> }) {
-    const src = image.href.baseVal;
+    const url = address(image);
     image.decode?.().then(
-      () => (loaded = src),
-      () => {},
+      () => (loaded = url),
+      () => image.isConnected && address(image) === url && dead.add(url),
     );
   }
   // Height and width in mm. Every pack is drawn to this one scale, whatever its photo's
@@ -39,23 +54,23 @@
   style:--tall={tall / 156.6}
   style:--wide={wide / 156.6}
 >
-  {#if photo && failed !== photo.src}
+  {#if photo && src}
     <svg viewBox={photo.box.join(' ')} preserveAspectRatio="none">
       <clipPath {id}><path d={photo.outline} /></clipPath>
-      {#key photo.src}
-        {#if loaded !== photo.src}<path class="loading" d={photo.outline} />{/if}
+      {#key src}
+        {#if loaded !== src}<path class="loading" d={photo.outline} />{/if}
         <image
-          href={photo.src}
+          href={src}
           width={photo.size[0]}
           height={photo.size[1]}
           class={{ flat: photo.flat }}
           style:filter={photo.grade}
           clip-path="url(#{id})"
           {@attach arrived}
-          onload={() => (loaded = photo.src)}
-          onerror={() => (failed = photo.src)}
+          onload={(e) => (loaded = address(e.currentTarget))}
+          onerror={(e) => dead.add(address(e.currentTarget))}
         />
-        {#if photo.patch && loaded === photo.src}
+        {#if photo.patch && loaded === src}
           <clipPath id="{id}-patch">
             <ellipse
               cx={photo.patch.area[0]}
@@ -67,7 +82,7 @@
           <g clip-path="url(#{id})">
             <g clip-path="url(#{id}-patch)">
               <image
-                href={photo.src}
+                href={src}
                 y={-photo.patch.below}
                 width={photo.size[0]}
                 height={photo.size[1]}
@@ -77,7 +92,7 @@
           </g>
         {/if}
       {/key}
-      {#if photo.flat && loaded === photo.src}
+      {#if photo.flat && loaded === src}
         <linearGradient id="{id}-round">
           <stop offset="0" stop-color="#000" stop-opacity=".58" />
           <stop offset=".045" stop-color="#000" stop-opacity=".34" />
