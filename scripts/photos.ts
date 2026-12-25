@@ -1,5 +1,5 @@
 // Saves a copy of every linked pack photo into static/packs, so the app keeps working if a
-// shop takes one down. The folder is ignored by git: the photos aren't ours to publish.
+// shop takes one down. They're credited in the README and on the privacy and credits page.
 // Photos already saved are kept. Run again after adding a drink: bun run photos
 import { mkdir, rename } from 'node:fs/promises';
 import { photos } from '../src/lib/photos';

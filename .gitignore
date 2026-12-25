@@ -9,9 +9,6 @@ node_modules
 /.svelte-kit
 /build
 
-# Saved copies of shop photos (bun run photos)
-/static/packs
-
 # OS
 .DS_Store
 Thumbs.db

@@ -1,5 +1,5 @@
-// Photos come from shop listings. `bun run photos` saves a copy of each as `file`, outside
-// git; the app uses that first and the link second. Each carries the traced edge of its
+// Photos come from shop listings. `bun run photos` saves a copy of each as `file` in
+// static/packs; the app uses that first and the link second. Each carries the traced edge of its
 // pack in the photo's own pixels. Pack.svelte zooms to `box` and clips to `outline`, which
 // leaves just the can or bottle. Pick straight-on photos so the shelf shares one viewpoint;
 // where a lid is seen slightly from above, trace along its front rim.
