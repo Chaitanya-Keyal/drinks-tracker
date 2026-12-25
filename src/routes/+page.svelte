@@ -11,7 +11,6 @@
     Refrigerator,
     History,
     ChevronRight,
-    ArrowUpRight,
     Palette,
     Check,
     ArrowLeft,
@@ -22,6 +21,8 @@
   import Shelf from '#lib/Shelf.svelte';
   import Stats from '#lib/Stats.svelte';
   import Week from '#lib/Week.svelte';
+  import Caffeine from '#lib/Caffeine.svelte';
+  import Calendar from '#lib/Calendar.svelte';
   import Picker from '#lib/Picker.svelte';
   import EntryForm from '#lib/EntryForm.svelte';
 
@@ -49,13 +50,25 @@
   );
   const current = $derived(sorted.filter((e) => e.date === day(0, today)));
   const history = $derived(historyDate ? sorted.filter((e) => e.date === historyDate) : sorted);
+  const groups = $derived.by(() => {
+    const days = new Map<string, Entry[]>();
+    for (const e of history) {
+      if (!days.has(e.date)) days.set(e.date, []);
+      days.get(e.date)!.push(e);
+    }
+    return [...days];
+  });
   const dateLabel = (date: Date) =>
     date.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
   onMount(() => {
     dark = matchMedia('(prefers-color-scheme:dark)').matches;
     today = new Date();
     entries = demoEntries(today);
-    return () => clearTimeout(timeout);
+    const timer = setInterval(() => (today = new Date()), 30000);
+    return () => {
+      clearInterval(timer);
+      clearTimeout(timeout);
+    };
   });
   function navigate(next: string) {
     page = next;
@@ -71,6 +84,7 @@
   }
   function draft(d: Drink): Entry {
     const now = new Date();
+    today = now;
     return {
       drink: d,
       fraction: 1,
@@ -189,15 +203,14 @@
   </div>
 </header>
 <main class="wrap stack">
-  <div class="heading title">
-    <h1>{page}</h1>
-    {#if page === 'Today'}<span>{dateLabel(today)}</span>{:else if page === 'History'}<input
-        aria-label="Filter history by date"
-        type="date"
-        max={day(0, today)}
-        bind:value={historyDate}
-      />{/if}
-  </div>
+  {#if page !== 'Stats'}
+    <div class="heading title">
+      <h1>{page}</h1>
+      {#if page === 'Today'}<span>{dateLabel(today)}</span>{:else if page === 'History'}
+        <Calendar label="Filter history by date" bind:value={historyDate} clear />
+      {/if}
+    </div>
+  {/if}
   {#if page === 'Today'}
     <Totals entries={current} />
     <div class="layout">
@@ -208,6 +221,7 @@
         manage={() => open('Edit favourites')}
       />
       <div class="aside stack">
+        <Caffeine {entries} now={today} />
         <section>
           <div class="heading">
             <h2>Today’s log</h2>
@@ -221,24 +235,26 @@
               </p>{/each}
           </div>
         </section>
-        <section class="panel">
-          <div class="heading">
-            <h2>Last 7 days</h2>
-            <button class="link" onclick={() => navigate('Stats')}>
-              Stats <ArrowUpRight size={16} />
-            </button>
-          </div>
-          <Week {entries} {today} />
-        </section>
       </div>
     </div>
   {:else if page === 'History'}
-    <section class="panel history">
-      {#each history as e, i (e)}
-        {#if e.date !== history[i - 1]?.date}<h2>{dateLabel(new Date(e.date + 'T12:00'))}</h2>{/if}
-        {@render logRow(e, i)}
-      {:else}<p>No drinks on this date.</p>{/each}
-    </section>
+    <div class="timeline">
+      <div class="stack">
+        {#each groups as [date, items]}
+          <section class="panel log history">
+            <div class="heading">
+              <h2>{dateLabel(new Date(date + 'T12:00'))}</h2>
+              <small>{items.length} {items.length === 1 ? 'drink' : 'drinks'}</small>
+            </div>
+            {#each items as e (e)}{@render logRow(e, history.indexOf(e))}{/each}
+          </section>
+        {:else}<p>No drinks on this date.</p>{/each}
+      </div>
+      <section class="panel weekly">
+        <h2>Last 7 days</h2>
+        <Week {entries} {today} />
+      </section>
+    </div>
   {:else if page === 'Stats'}
     <Stats {entries} {today} />
   {:else}

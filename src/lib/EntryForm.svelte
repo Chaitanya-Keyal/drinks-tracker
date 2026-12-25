@@ -1,8 +1,9 @@
 <script lang="ts">
   import { untrack } from 'svelte';
   import { Trash2 } from '@lucide/svelte';
+  import Calendar from './Calendar.svelte';
   import Pack from './Pack.svelte';
-  import { day, drinks, number, type Entry, type Drink } from './demo';
+  import { drinks, number, type Entry, type Drink } from './demo';
   let {
     initial,
     save,
@@ -48,14 +49,18 @@
         </button>{/each}
     </div>
   {/if}
+  <div class="segmented" role="group" aria-label="Amount">
+    {#each [0.25, 0.5, 0.75, 1] as amount, i}
+      <button
+        type="button"
+        aria-pressed={entry.fraction === amount}
+        onclick={() => (entry.fraction = amount)}
+      >
+        {['¼', '½', '¾', 'Full'][i]}
+      </button>
+    {/each}
+  </div>
   <div class="row">
-    <label>
-      Amount<select bind:value={entry.fraction}>
-        <option value={1}>Full pack</option><option value={0.75}>¾ pack</option><option value={0.5}>
-          ½ pack
-        </option><option value={0.25}>¼ pack</option>
-      </select>
-    </label>
     <label>
       Price paid (₹)<input
         required
@@ -70,8 +75,16 @@
   </div>
   <label class="row"><input type="checkbox" bind:checked={usual} />Use this price next time</label>
   <div class="row">
-    <label>Date<input type="date" required max={day()} bind:value={entry.date} /></label><label>
-      Time<input type="time" required bind:value={entry.time} />
+    <div class="when">Date<Calendar label="Drink date" bind:value={entry.date} /></div>
+    <label>
+      Time<input
+        type="text"
+        inputmode="text"
+        pattern="([01][0-9]|2[0-3]):[0-5][0-9]"
+        title="Use 24-hour time (HH:MM)"
+        required
+        bind:value={entry.time}
+      />
     </label>
   </div>
   <p>
@@ -88,6 +101,12 @@
 </form>
 
 <style>
+  .when {
+    display: grid;
+    gap: 6px;
+    font-size: 14px;
+    font-weight: 600;
+  }
   form {
     display: grid;
     gap: 17px;

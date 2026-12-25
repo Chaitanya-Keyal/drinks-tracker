@@ -1,14 +1,38 @@
 <script lang="ts">
+  import {
+    CalendarDays,
+    Check,
+    ChevronDown,
+    X,
+    Search,
+    ChartSpline,
+    Trophy,
+    GlassWater,
+    Wallet,
+    Zap,
+    Box,
+  } from '@lucide/svelte';
+  import { day, drinks, totals, type Entry } from './demo';
+  import { format, shortDate, metrics, series, type Metric } from './insights';
   import Pack from './Pack.svelte';
-  import Totals from './Totals.svelte';
-  import { day, drinks, number, totals, type Entry } from './demo';
+  import Trend from './Trend.svelte';
+  import Calendar from './Calendar.svelte';
   let { entries, today }: { entries: Entry[]; today: Date } = $props();
-  let range = $state(30);
-  let choice = $state('');
-  let start = $state('');
-  let end = $state('');
+  let range = $state(30),
+    choice = $state(''),
+    start = $state(''),
+    end = $state(''),
+    search = $state('');
+  let metric = $state<Metric>('count');
+  let picker: HTMLDialogElement;
+  const keys = Object.keys(metrics) as Metric[];
+  const icons = { count: GlassWater, price: Wallet, caffeine: Zap, sugar: Box };
+  const switches = keys.map((key) => ({ key, Icon: icons[key] }));
+  const presets = [1, 7, 30, 90, 365];
+  const brands = [...new Set(drinks.map((d) => d.brand))];
   const until = $derived(range ? day(0, today) : end);
   const since = $derived(range ? day(1 - range, today) : start);
+  const product = $derived(drinks.find((d) => d.id === choice));
   const filtered = $derived(
     entries.filter(
       (e) =>
@@ -17,137 +41,386 @@
         (!choice || choice === e.drink.brand || choice === e.drink.id),
     ),
   );
-  const counts = $derived(
+  const sums = $derived(totals(filtered));
+  const points = $derived(series(filtered, since, until, metric));
+  const ranks = $derived(
     drinks
       .map((d) => ({ d, ...totals(filtered.filter((e) => e.drink.id === d.id)) }))
       .filter((row) => row.count)
-      .sort((a, b) => b.count - a.count),
+      .sort((a, b) => b[metric] - a[metric] || b.count - a.count),
   );
+  const options = $derived(
+    drinks.filter((d) =>
+      `${d.brand} ${d.name} ${d.ml} ml`.toLowerCase().includes(search.toLowerCase().trim()),
+    ),
+  );
+  function pick(item: string) {
+    choice = item;
+    picker.close();
+  }
 </script>
 
 <div class="stats stack">
-  <div class="filters">
-    <select
-      aria-label="Period"
-      bind:value={range}
-      onchange={() => {
-        start ||= day(-29, today);
-        end ||= day(0, today);
+  <div class="heading title">
+    <h1>Stats</h1>
+    <button
+      class="filter"
+      aria-label="Drink or brand"
+      onclick={() => {
+        search = '';
+        picker.showModal();
       }}
     >
-      <option value={1}>Today</option>
-      {#each [7, 30, 90, 365] as n}<option value={n}>Last {n} days</option>{/each}
-      <option value={0}>Custom dates</option>
-    </select>
-    <select aria-label="Drink or brand" bind:value={choice}>
-      <option value="">All drinks</option>
-      <optgroup label="Brands">
-        {#each [...new Set(drinks.map((d) => d.brand))] as brand}<option>{brand}</option>{/each}
-      </optgroup>
-      <optgroup label="Drinks">
-        {#each drinks as d}<option value={d.id}>{d.name} · {d.ml} ml</option>{/each}
-      </optgroup>
-    </select>
-    {#if !range}
-      <label>From<input type="date" bind:value={start} max={end} /></label>
-      <label>To<input type="date" bind:value={end} min={start} max={day(0, today)} /></label>
-    {/if}
+      {product ? product.name + ' · ' + product.ml + ' ml' : choice || 'All drinks'}<ChevronDown
+        size={17}
+      />
+    </button>
   </div>
-  <Totals entries={filtered} />
-  <section class="panel">
-    <h2>Drink breakdown</h2>
-    {#if counts.length}
-      <table>
-        <thead><tr><th>Drink</th><th>Count</th><th>Spent</th></tr></thead>
-        <tbody>
-          {#each counts as row}
-            <tr>
-              <th>
-                <div class="row">
-                  <Pack drink={row.d} />
-                  <div>{row.d.name}<small>{row.d.brand} · {row.d.ml} ml</small></div>
-                </div>
-              </th><td>{row.count}</td><td>₹{number(row.price)}</td>
-            </tr>
-          {/each}
-        </tbody>
-      </table>
-    {:else}<p>
-        {since > until
-          ? 'Choose a start date before the end date.'
-          : 'No drinks in this selection.'}
-      </p>{/if}
-  </section>
+  <div class="controls">
+    <div class="segmented" role="group" aria-label="Period">
+      {#each presets as n}<button
+          aria-pressed={range === n}
+          aria-label={n === 1 ? 'Today' : `Last ${n} days`}
+          onclick={() => (range = n)}
+        >
+          {n === 1 ? 'Today' : n === 365 ? '1Y' : n + 'D'}
+        </button>{/each}
+      <button
+        aria-label="Custom dates"
+        aria-pressed={!range}
+        onclick={() => {
+          start ||= day(-29, today);
+          end ||= day(0, today);
+          range = 0;
+        }}
+      >
+        <CalendarDays size={17} />
+      </button>
+    </div>
+    {#if range}<small>{shortDate(since)} – {shortDate(until)} {until.slice(0, 4)}</small>
+    {:else}<div class="row dates">
+        <Calendar label="From" bind:value={start} max={end} /><Calendar
+          label="To"
+          bind:value={end}
+          min={start}
+        />
+      </div>{/if}
+  </div>
+  <div class="split">
+    <section class="panel trend">
+      <div class="row headline">
+        <ChartSpline size={22} />
+        <h2>
+          {metric === 'count'
+            ? 'Drinks logged'
+            : metric === 'price'
+              ? 'Total spent'
+              : metrics[metric] + ' intake'}
+        </h2>
+      </div>
+      <strong>{format(sums[metric], metric)}</strong>
+      <div class="measures">
+        {#each switches as { key: k, Icon }}<button
+            aria-pressed={k === metric}
+            onclick={() => (metric = k)}
+          >
+            <span><Icon size={15} />{metrics[k]}</span><b>{format(sums[k], k)}</b>
+          </button>{/each}
+      </div>
+      {#key metric + since + until + choice}<Trend
+          {points}
+          {metric}
+          title="{metrics[metric]} by {since === until ? 'hour' : 'period'}"
+        />{/key}
+    </section>
+    <section class="panel rankings">
+      <div class="heading">
+        <h2><Trophy size={19} /> Top drinks</h2>
+        <small>{metrics[metric]}</small>
+      </div>
+      {#each ranks as row, index (row.d.id)}
+        <button
+          class="rank row"
+          onclick={() => (choice = choice === row.d.id ? '' : row.d.id)}
+          aria-label="{row.d.name} {row.d.ml} ml, {format(row[metric], metric)}, {choice ===
+          row.d.id
+            ? 'clear filter'
+            : 'filter'}"
+        >
+          <span class="place">{index + 1}</span><Pack drink={row.d} />
+          <div class="grow">
+            <div class="line"><b>{row.d.name}</b><b>{format(row[metric], metric)}</b></div>
+            <small>{row.d.brand} · {row.d.ml} ml</small>
+            <div class="rail">
+              <div style:width="{(100 * row[metric]) / (ranks[0][metric] || 1)}%"></div>
+            </div>
+          </div>
+        </button>
+      {:else}<p>No drinks logged in this selection.</p>{/each}
+      {#if choice}<button class="link" onclick={() => (choice = '')}>Show all drinks</button>{/if}
+    </section>
+  </div>
   {#if filtered.length}
     <section class="panel">
-      <h2>Your shelf</h2>
-      <p>One pack per entry, newest first. Tap a pack to filter.</p>
+      <div class="heading">
+        <h2>Your shelf</h2>
+        <small>{sums.count} logged · {ranks.length} different packs</small>
+      </div>
       <div class="wall">
-        {#each filtered as { drink, date }}
-          <button
+        {#each filtered as { drink, date }}<button
             title="{drink.name}, {date}"
             aria-label="Filter to {drink.name}, {drink.ml} ml"
-            onclick={() => (choice = drink.id)}
+            onclick={() => {
+              choice = drink.id;
+              window.scrollTo(0, 0);
+            }}
           >
             <Pack {drink} />
-          </button>
-        {/each}
+          </button>{/each}
       </div>
     </section>
   {/if}
 </div>
+<dialog aria-label="Filter drinks" bind:this={picker} closedby="any">
+  <div class="heading">
+    <h2>Filter drinks</h2>
+    <button class="icon" aria-label="Close" onclick={() => picker.close()}><X /></button>
+  </div>
+  <label class="query row">
+    <Search size={18} /><input
+      type="search"
+      placeholder="Search drinks or brands"
+      aria-label="Search filter"
+      bind:value={search}
+    />
+  </label>
+  <div class="brands">
+    {#each ['', ...brands] as b}<button
+        class="filter"
+        aria-pressed={choice === b}
+        onclick={() => pick(b)}
+      >
+        {b || 'All drinks'}
+      </button>{/each}
+  </div>
+  {#each options as d}<button class="item row" onclick={() => pick(d.id)}>
+      <Pack drink={d} /><span class="grow">
+        {d.name}<small>{d.brand} · {d.ml} ml</small>
+      </span>{#if choice === d.id}<Check />{/if}
+    </button>{:else}<p>No matches</p>{/each}
+</dialog>
 
 <style>
-  .filters {
-    display: grid;
-    grid-template-columns: 1fr 1.2fr;
-    gap: 10px;
+  .title,
+  .controls,
+  .line {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
   }
-  table {
+  .controls,
+  .brands {
+    flex-wrap: wrap;
+  }
+  .controls small {
+    margin: 0;
+  }
+  .dates {
+    gap: 5px;
+  }
+  .title button {
+    max-width: 68%;
+  }
+  .split {
+    display: grid;
+    grid-template-columns: minmax(0, 1.55fr) minmax(340px, 1fr);
+    gap: var(--space);
+    align-items: start;
+  }
+  .trend {
+    background: linear-gradient(
+      145deg,
+      color-mix(in srgb, var(--chart) 10%, var(--paper)),
+      var(--paper) 52%
+    );
+  }
+  .headline {
+    gap: 9px;
+  }
+  .headline :global(svg),
+  h2 :global(svg) {
+    color: var(--accent);
+  }
+  .trend strong {
+    display: block;
+    line-height: 1.1;
+    font-size: clamp(48px, 5vw, 68px);
+    letter-spacing: -0.07em;
+    margin: 10px 0 20px;
+    font-weight: 820;
+  }
+  .measures {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 6px;
+  }
+  .measures button {
+    border: 1px solid var(--line);
+    border-radius: 15px;
+    padding: 11px 4px;
+    flex-direction: column;
+    gap: 5px;
+    font-size: clamp(14px, 1.45vw, 19px);
+    line-height: 1.2;
+    letter-spacing: -0.035em;
+  }
+  .measures span {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    color: var(--sub);
+    font-size: 13px;
+    letter-spacing: 0;
+  }
+  .measures button[aria-pressed='true'],
+  .brands button[aria-pressed='true'] {
+    background: var(--ink);
+    color: var(--paper);
+    border-color: var(--ink);
+  }
+  .measures button[aria-pressed='true'] span {
+    color: inherit;
+  }
+  .brands {
+    display: flex;
+    gap: 6px;
+    margin: 14px 0;
+  }
+  .brands .filter {
+    padding: 0 11px;
+    font-size: 14px;
+  }
+  .query {
+    gap: 0;
+    background: var(--wash);
+    padding-left: 14px;
+    border-radius: 14px;
+  }
+  .query input[type='search'] {
+    background: none;
+    border: none;
+  }
+  h2 {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .rank {
     width: 100%;
-    border-collapse: collapse;
-    margin-top: 12px;
-    text-align: right;
+    text-align: left;
+    gap: 12px;
+    min-height: 76px;
+    --size: 51px;
+  }
+  .rank:hover,
+  .measures button:hover {
+    background: var(--wash);
+  }
+  .rank:focus-visible .rail div,
+  .rank:hover .rail div {
+    filter: brightness(1.15);
+  }
+  .rank .line {
+    font-size: 15px;
+    letter-spacing: -0.02em;
+  }
+  .line b:last-child {
+    white-space: nowrap;
     font-variant-numeric: tabular-nums;
   }
-  td,
-  th {
-    padding: 12px 0;
-    font-weight: 660;
-  }
-  th:first-child {
-    text-align: left;
-  }
-  tr {
-    border-bottom: 1px solid var(--line);
-  }
-  thead th {
-    font-size: 13px;
+  .place {
+    width: 14px;
     color: var(--sub);
+    font-size: 14px;
   }
-  tbody tr:last-child {
-    border: none;
+  .rail {
+    height: 6px;
+    margin-top: 7px;
+    background: var(--line);
+    border-radius: 0 4px 4px 0;
+  }
+  .rail div {
+    height: 100%;
+    background: var(--chart);
+    border-radius: inherit;
+  }
+  .rankings .heading {
+    margin-bottom: 6px;
   }
   .wall {
     display: flex;
     flex-wrap: wrap;
-    gap: 8px 0;
+    gap: 12px 0;
+    margin-top: 20px;
   }
   .wall button {
-    --size: 68px;
-    display: flex;
-    justify-content: center;
+    --size: 70px;
     align-items: end;
-    width: 44px;
-    padding: 0;
+    width: 48px;
     border-bottom: 3px solid var(--line);
+    transition: transform var(--speed);
   }
-  @media (max-width: 480px) {
-    table {
+  .wall button:hover {
+    transform: translateY(-6px);
+  }
+  @media (max-width: 950px) {
+    .split {
+      grid-template-columns: 1fr;
+    }
+  }
+  @media (max-width: 620px) {
+    .segmented,
+    .dates {
+      width: 100%;
+    }
+    .controls small {
+      display: none;
+    }
+    .trend {
+      padding: 16px 12px;
+    }
+    .measures {
+      gap: 3px;
+    }
+    .measures button {
+      font-size: 13px;
+      padding: 9px 1px;
+      overflow-wrap: anywhere;
+      border-radius: 11px;
+    }
+    .measures span :global(svg) {
+      display: none;
+    }
+    .trend strong {
+      font-size: 40px;
+      margin: 4px 0 12px;
+    }
+    .rank {
+      gap: 9px;
+    }
+    .title .filter {
       font-size: 14px;
     }
-    .row {
-      gap: 8px;
+  }
+  @media (max-width: 370px) {
+    .measures {
+      grid-template-columns: 1fr 1fr;
+    }
+  }
+  @media (forced-colors: active) {
+    .rail div {
+      background: ButtonText;
     }
   }
 </style>

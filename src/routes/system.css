@@ -1,14 +1,15 @@
 :root {
   color-scheme: light dark;
-  --paper: light-dark(#fff, #122032);
-  --wash: light-dark(#f6f9fc, #0b1521);
-  --cold: light-dark(#deeaf2, #223849);
-  --line: light-dark(#dce5ee, #304357);
-  --ink: light-dark(#122138, #f3f8ff);
-  --sub: light-dark(#57677e, #aec2da);
-  --accent: light-dark(#155bdd, #90bbff);
-  --chart: light-dark(#3067ce, #6996ef);
-  --radius: 20px;
+  --paper: light-dark(#fff, #202323);
+  --wash: light-dark(#f5f4f0, #131615);
+  --cold: light-dark(#dbe8eb, #364442);
+  --line: light-dark(#e4e4de, #353a38);
+  --ink: light-dark(#191e1e, #faf8f2);
+  --sub: light-dark(#626763, #afb8b5);
+  --accent: light-dark(#b83812, #ff9069);
+  --chart: light-dark(#e15929, #ed7244);
+  --mint: light-dark(#008664, #33b68c);
+  --radius: 22px;
   --gutter: clamp(16px, 4vw, 44px);
   --space: 24px;
   --speed: 160ms ease-out;
@@ -45,7 +46,7 @@ h2,
   font-weight: 780;
 }
 h1 {
-  font-size: 36px;
+  font-size: 40px;
 }
 h2 {
   font-size: 22px;
@@ -118,7 +119,7 @@ svg {
   color: var(--paper);
   background: var(--accent);
   padding: 0 20px;
-  border-radius: 14px;
+  border-radius: 28px;
   min-height: 46px;
 }
 .icon {
@@ -179,15 +180,16 @@ nav button {
   font-size: 15px;
 }
 nav [aria-current] {
-  background: color-mix(in srgb, var(--accent) 10%, var(--paper));
-  color: var(--accent);
+  background: var(--ink);
+  color: var(--paper);
+  border-radius: 28px;
 }
 main {
   padding-block: 32px calc(24px + var(--safe));
 }
 .title {
   margin: 0;
-  justify-content: flex-start;
+  justify-content: space-between;
   gap: 18px;
 }
 .title span {
@@ -195,9 +197,7 @@ main {
   color: var(--sub);
   font-weight: 540;
 }
-.title input {
-  width: auto;
-}
+
 .layout {
   display: grid;
   grid-template-columns: minmax(0, 1.6fr) minmax(335px, 1fr);
@@ -285,9 +285,7 @@ input[type='checkbox'] {
   height: 20px;
   margin: 0;
 }
-.title input[type='date'] {
-  width: 174px;
-}
+
 dialog {
   color: var(--ink);
   background: var(--paper);
@@ -362,7 +360,7 @@ dialog .done {
 }
 @media (hover: hover) {
   .icon:not(.primary):hover,
-  nav button:hover {
+  nav button:not([aria-current]):hover {
     background: var(--cold);
   }
   .item:hover,
@@ -411,6 +409,7 @@ dialog .done {
   }
   nav [aria-current] {
     background: none;
+    color: var(--accent);
   }
   nav button svg {
     width: 22px;
@@ -502,5 +501,85 @@ dialog .done {
   *::after {
     animation: none !important;
     transition: none !important;
+  }
+}
+
+.filter {
+  font-size: 15px;
+  border-radius: 40px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  padding: 0 14px;
+  gap: 8px;
+  min-height: 44px;
+}
+.filter:hover {
+  border-color: var(--accent);
+}
+.segmented {
+  display: flex;
+  gap: 2px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 32px;
+  padding: 4px;
+}
+.segmented button {
+  flex: 1;
+  min-width: 46px;
+  min-height: 40px;
+  padding: 0 12px;
+  border-radius: 24px;
+  font-size: 14px;
+  color: var(--sub);
+}
+.segmented button:hover {
+  background: var(--wash);
+}
+.segmented button[aria-pressed='true'] {
+  background: var(--ink);
+  color: var(--paper);
+}
+.timeline {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(320px, 1fr);
+  gap: var(--space);
+  align-items: start;
+}
+.weekly {
+  position: sticky;
+  top: 20px;
+}
+.history.panel .heading {
+  padding-top: 16px;
+  margin: 0;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 12px;
+}
+.history .heading h2 {
+  font-size: 18px;
+  margin: 0;
+}
+.history .item {
+  --size: 56px;
+}
+@media (max-width: 850px) {
+  .timeline {
+    grid-template-columns: 1fr;
+  }
+  .weekly {
+    position: static;
+    grid-row: 1;
+  }
+  .history.panel .heading {
+    gap: 5px;
+  }
+  .segmented button {
+    min-width: 0;
+    padding: 0 6px;
+  }
+  .filter {
+    padding: 0 10px;
+    font-size: 14px;
   }
 }

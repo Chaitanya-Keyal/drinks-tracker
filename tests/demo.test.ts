@@ -22,3 +22,30 @@ test('the two Pipeline Punch sizes and Paper Boat flavours stay distinct', () =>
   expect(drinks.find((d) => d.name === 'Cranberry Lime')).toMatchObject({ ml: 600, price: 60 });
   expect(drinks.find((d) => d.name === 'Green Apple')).toMatchObject({ ml: 250, price: 20 });
 });
+
+import { caffeineCurve, series } from '../src/lib/insights';
+const entry = { drink: drinks[8], fraction: 0.5, price: 320, date: '2026-12-25', time: '22:00' };
+test('midnight does not reset caffeine and a half can decays over five hours', () => {
+  const now = new Date('2026-12-26T03:00');
+  const result = caffeineCurve([entry, { ...entry, date: '2026-12-26' }], now, 5);
+  expect(result.intake).toBe(80);
+  expect(result.remaining).toBe(40);
+  expect(result.points[0].value).toBe(0);
+  expect(result.points.at(-1)?.value).toBe(40);
+});
+test('old caffeine still contributes without counting towards rolling intake', () => {
+  const result = caffeineCurve([entry], new Date('2026-12-26T22:00'), 6);
+  expect(result.intake).toBe(0);
+  expect(result.remaining).toBe(5);
+  expect(result.points[0].value).toBe(80);
+});
+test('daily, hourly and grouped totals include empty intervals and the last day', () => {
+  const entries = [entry, { ...entry, date: '2026-12-26' }];
+  expect(series(entries, entry.date, entry.date, 'caffeine')[22].value).toBe(80);
+  expect(series(entries, '2026-12-24', '2026-12-26', 'price').map((p) => p.value)).toEqual([
+    0, 320, 320,
+  ]);
+  expect(
+    series(entries, '2026-01-01', '2026-12-26', 'count').reduce((a, p) => a + p.value, 0),
+  ).toBe(2);
+});
