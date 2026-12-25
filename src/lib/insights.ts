@@ -13,36 +13,69 @@ export function span(since: string, until: string) {
   if (since === until) return shortDate(until) + year(until);
   return `${shortDate(since)}${since.slice(0, 4) === until.slice(0, 4) ? '' : year(since)} – ${shortDate(until)}${year(until)}`;
 }
-export type Point = { x: number; value: number; label: string };
-const hour = 3600000;
-const clock = (date: number) => new Date(date).toTimeString().slice(0, 5);
+export type Level = 'ok' | 'warn' | 'high';
+export type Point = { x: number; value: number; label: string; level?: Level };
+export type Habits = { halfLife: number; bedtime: string; limit: number };
+export const HOUR = 3600000;
+export const clock = (date: number) => new Date(date).toTimeString().slice(0, 5);
+
+// The bedtime that matters at a moment: the next one, or the last one if it was under six
+// hours ago, because then you're probably still up or asleep.
+export function bedtimeFor(at: number, bedtime: string) {
+  const [hours, minutes] = bedtime.split(':').map(Number);
+  const bed = new Date(at);
+  bed.setHours(hours, minutes, 0, 0);
+  bed.setDate(bed.getDate() - 1);
+  while (at - bed.getTime() >= 6 * HOUR) bed.setDate(bed.getDate() + 1);
+  return bed.getTime();
+}
+// Colours depend on what will be left at bedtime, so the same amount is fine in the morning
+// and not at night. EFSA: 100 mg near bedtime can affect sleep. Cut-off times in Gardiner et
+// al. 2023 leave about 35 mg at a five-HOUR half-life. Half the daily limit at once matches
+// EFSA's 200 mg single dose.
+export function caffeineLevel(mg: number, at: number, { halfLife, bedtime, limit }: Habits) {
+  const wait = Math.max(0, bedtimeFor(at, bedtime) - at) / HOUR;
+  const left = mg * 2 ** (-wait / halfLife);
+  const sleep: Level = left >= 100 ? 'high' : left >= 35 ? 'warn' : 'ok';
+  const level: Level =
+    sleep === 'high' || mg >= limit ? 'high' : sleep === 'warn' || mg >= limit / 2 ? 'warn' : 'ok';
+  return { left, sleep, level };
+}
+export const dayLevel = (mg: number, limit: number): Level =>
+  mg > limit ? 'high' : mg >= limit * 0.75 ? 'warn' : 'ok';
 
 // A moving window (not local midnight). Earlier doses still affect the first point.
-export function caffeineCurve(entries: Entry[], now: Date, halfLife: number) {
-  const end = now.getTime(),
-    start = end - 24 * hour;
+// It can run on past now to show what's still to come.
+export function caffeineCurve(entries: Entry[], now: Date, halfLife: number, end = now.getTime()) {
+  const time = now.getTime(),
+    start = time - 24 * HOUR;
   const doses = entries
     .map((e) => ({
       at: new Date(e.date + 'T' + e.time).getTime(),
       mg: e.fraction * e.drink.caffeine,
     }))
-    .filter((d) => d.mg > 0 && d.at <= end)
+    .filter((d) => d.mg > 0 && d.at <= time)
     .sort((a, b) => a.at - b.at);
   let remaining = 0,
     intake = 0,
     last = start;
-  const points: Point[] = [];
+  const points: (Point & { at: number })[] = [];
   function sample(at: number) {
-    remaining *= 2 ** (-(at - last) / (hour * halfLife));
+    remaining *= 2 ** (-(at - last) / (HOUR * halfLife));
     last = at;
-    points.push({ x: (at - start) / (24 * hour), label: clock(at), value: Math.round(remaining) });
+    points.push({
+      at,
+      x: (at - start) / (end - start),
+      label: clock(at),
+      value: Math.round(remaining),
+    });
   }
   for (const d of doses)
-    if (d.at <= start) remaining += d.mg * 2 ** (-(start - d.at) / (hour * halfLife));
+    if (d.at <= start) remaining += d.mg * 2 ** (-(start - d.at) / (HOUR * halfLife));
   const inside = doses.filter((d) => d.at > start);
-  let i = 0;
-  for (let step = 0; step <= 96; step++) {
-    const at = start + (step * hour) / 4;
+  let i = 0,
+    current = 0;
+  for (let at = start; at <= end; at += HOUR / 4) {
     while (i < inside.length && inside[i].at <= at) {
       const dose = inside[i++];
       sample(dose.at);
@@ -51,8 +84,9 @@ export function caffeineCurve(entries: Entry[], now: Date, halfLife: number) {
       sample(dose.at);
     }
     sample(at);
+    if (at === time) current = points.length - 1;
   }
-  return { points, intake, remaining: Math.round(remaining) };
+  return { points, intake, current, remaining: points[current].value };
 }
 
 // Date-only keys are calendar days, including across DST transitions.

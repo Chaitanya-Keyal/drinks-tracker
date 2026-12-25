@@ -1,8 +1,10 @@
 <script lang="ts">
   import { Zap, Box, Wallet, GlassWater } from '@lucide/svelte';
   import { totals, number, type Entry } from './demo';
-  let { entries }: { entries: Entry[] } = $props();
+  import { dayLevel } from './insights';
+  let { entries, limit }: { entries: Entry[]; limit: number } = $props();
   const t = $derived(totals(entries));
+  const level = $derived(dayLevel(t.caffeine, limit));
   const figures = $derived([
     { label: 'Caffeine', value: number(t.caffeine), unit: 'mg', icon: Zap },
     { label: 'Sugar', value: number(t.sugar), unit: 'g', icon: Box },
@@ -12,8 +14,8 @@
 </script>
 
 <dl>
-  {#each figures as f}
-    <div>
+  {#each figures as f, i}
+    <div style:--level={i === 0 && level !== 'ok' ? `var(--${level})` : undefined}>
       <dt><f.icon size={17} />{f.label}</dt>
       <dd>{f.value} <small>{f.unit}</small></dd>
     </div>
@@ -46,11 +48,12 @@
     font-weight: 600;
   }
   dt :global(svg) {
-    color: var(--accent);
+    color: var(--level, var(--accent));
   }
   dd {
     font-size: clamp(24px, 3vw, 34px);
     font-weight: 750;
+    color: var(--level, inherit);
     letter-spacing: -0.05em;
     margin: 6px 0 0;
     line-height: 1.15;

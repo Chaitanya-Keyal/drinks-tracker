@@ -13,11 +13,11 @@
     Box,
   } from '@lucide/svelte';
   import { day, drinks, totals, type Entry } from './demo';
-  import { format, span, metrics, series, type Metric } from './insights';
+  import { dayLevel, format, span, metrics, series, type Metric } from './insights';
   import Pack from './Pack.svelte';
   import Trend from './Trend.svelte';
   import Calendar from './Calendar.svelte';
-  let { entries, today }: { entries: Entry[]; today: Date } = $props();
+  let { entries, today, limit }: { entries: Entry[]; today: Date; limit: number } = $props();
   let range = $state(30),
     choice = $state(''),
     start = $state(''),
@@ -52,7 +52,14 @@
     ),
   );
   const sums = $derived(totals(filtered));
-  const points = $derived(series(filtered, since, until, metric));
+  // A daily caffeine limit only means something for whole days of every drink.
+  const days = $derived((Date.parse(until) - Date.parse(since)) / 86400000 + 1);
+  const limited = $derived(metric === 'caffeine' && !choice && days > 1 && days <= 31);
+  const points = $derived(
+    series(filtered, since, until, metric).map((p) =>
+      limited ? { ...p, level: dayLevel(p.value, limit) } : p,
+    ),
+  );
   const ranks = $derived(
     drinks
       .map((d) => ({ d, ...totals(filtered.filter((e) => e.drink.id === d.id)) }))
@@ -157,6 +164,7 @@
       {#key metric + since + until + choice}<Trend
           {points}
           {metric}
+          limit={limited ? limit : 0}
           title="{metrics[metric]} by {since === until ? 'hour' : 'period'}"
         />{/key}
     </section>
@@ -450,7 +458,7 @@
     --size: 46px;
   }
   .rank:hover,
-  .measures button:hover {
+  .measures button:not([aria-pressed='true']):hover {
     background: var(--wash);
   }
   .rank:focus-visible .rail div,

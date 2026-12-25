@@ -16,6 +16,7 @@
     ArrowLeft,
   } from '@lucide/svelte';
   import { drinks, day, number, totals, demoEntries, type Entry, type Drink } from '#lib/demo.ts';
+  import type { Habits } from '#lib/insights.ts';
   import Pack from '#lib/Pack.svelte';
   import Totals from '#lib/Totals.svelte';
   import Shelf from '#lib/Shelf.svelte';
@@ -34,7 +35,7 @@
   ];
   let page = $state('Today');
   let dark = $state(false);
-  let halfLife = $state(5);
+  let habits = $state<Habits>({ halfLife: 5, bedtime: '23:30', limit: 400 });
   let today = $state(new Date());
   let entries = $state.raw<Entry[]>([]);
   let favourites = $state.raw(drinks.slice(0, 7));
@@ -215,7 +216,7 @@
     </div>
   {/if}
   {#if page === 'Today'}
-    <Totals entries={current} />
+    <Totals entries={current} limit={habits.limit} />
     <div class="layout">
       <Shelf
         {favourites}
@@ -225,7 +226,7 @@
         manage={() => open('Edit favourites')}
       />
       <div class="aside stack">
-        <Caffeine {entries} now={today} bind:halfLife />
+        <Caffeine {entries} now={today} bind:habits />
         <section>
           <div class="heading">
             <h2>Today’s log</h2>
@@ -263,14 +264,14 @@
       </section>
     </div>
   {:else if page === 'Stats'}
-    <Stats {entries} {today} />
+    <Stats {entries} {today} limit={habits.limit} />
   {:else if page === 'Privacy and credits'}
     <Privacy />
   {:else}
     <section class="panel stack">
       <h2>Surface and type</h2>
       <div class="row tokens">
-        {#each ['paper', 'wash', 'cold', 'ink', 'sub', 'accent', 'chart', 'mint'] as token}<span>
+        {#each ['paper', 'wash', 'cold', 'ink', 'sub', 'accent', 'chart', 'ok', 'warn', 'high'] as token}<span>
             <i style:background="var(--{token})"></i>{token}
           </span>{/each}
       </div>
@@ -279,7 +280,7 @@
       <div>Drink name · 16<small>Pack size · 13</small></div>
       <p>4 px spacing scale · 22 px panels · 44 px minimum controls · 160 ms press feedback</p>
     </section>
-    <Totals entries={current} />
+    <Totals entries={current} limit={habits.limit} />
     <div class="layout">
       <Shelf
         {favourites}

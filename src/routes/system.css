@@ -8,7 +8,9 @@
   --sub: light-dark(#626763, #afb8b5);
   --accent: light-dark(#b83812, #ff9069);
   --chart: light-dark(#e15929, #ed7244);
-  --mint: light-dark(#008664, #33b68c);
+  --ok: light-dark(#008664, #33b68c);
+  --warn: light-dark(#c98500, #e0a526);
+  --high: light-dark(#c4183c, #ff5470);
   --radius: 22px;
   --gutter: clamp(16px, 4vw, 44px);
   --space: 24px;
@@ -310,7 +312,7 @@ input[type='checkbox']:checked::after {
   rotate: 45deg;
 }
 dialog input[type='range'] {
-  --track: linear-gradient(90deg, var(--mint) var(--fill, 50%), var(--line) var(--fill, 50%));
+  --track: linear-gradient(90deg, var(--ok) var(--fill, 50%), var(--line) var(--fill, 50%));
   appearance: none;
   border: none;
   padding: 0;
@@ -334,7 +336,7 @@ dialog input[type='range']::-webkit-slider-thumb {
   margin-top: -9px;
   border: 4px solid var(--paper);
   border-radius: 50%;
-  background: var(--mint);
+  background: var(--ok);
   box-shadow: 0 1px 5px #0005;
 }
 dialog input[type='range']::-moz-range-thumb {
@@ -342,7 +344,7 @@ dialog input[type='range']::-moz-range-thumb {
   height: 18px;
   border: 4px solid var(--paper);
   border-radius: 50%;
-  background: var(--mint);
+  background: var(--ok);
   box-shadow: 0 1px 5px #0005;
 }
 

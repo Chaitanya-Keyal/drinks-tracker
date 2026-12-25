@@ -23,7 +23,14 @@ test('the two Pipeline Punch sizes and Paper Boat flavours stay distinct', () =>
   expect(drinks.find((d) => d.name === 'Green Apple')).toMatchObject({ ml: 250, price: 20 });
 });
 
-import { caffeineCurve, series, span } from '../src/lib/insights';
+import {
+  bedtimeFor,
+  caffeineCurve,
+  caffeineLevel,
+  dayLevel,
+  series,
+  span,
+} from '../src/lib/insights';
 const entry = { drink: drinks[8], fraction: 0.5, price: 320, date: '2026-12-25', time: '22:00' };
 test('midnight does not reset caffeine and a half can decays over five hours', () => {
   const now = new Date('2026-12-26T03:00');
@@ -64,4 +71,38 @@ test('an all-time range over several years keeps every drink and labels the year
   expect(points.length).toBeLessThanOrEqual(31);
   expect(points.reduce((a, p) => a + p.value, 0)).toBe(2);
   expect(points[0].label).toContain('2024');
+});
+const habits = { halfLife: 5, bedtime: '23:30', limit: 400 };
+const at = (s: string) => new Date(s).getTime();
+test('the same can is fine in the morning and not at night', () => {
+  const level = (time: string, mg = 105) => caffeineLevel(mg, at(`2026-12-26T${time}`), habits);
+  expect(level('10:00').level).toBe('ok');
+  expect(level('18:30')).toMatchObject({ left: 52.5, level: 'warn' });
+  expect(level('23:30').level).toBe('high');
+  expect(level('02:00').level).toBe('high');
+  expect(level('08:00', 200)).toMatchObject({ sleep: 'ok', level: 'warn' });
+  expect(level('08:00', 400).level).toBe('high');
+});
+test('bedtime is the next one, or last night while it is still night', () => {
+  expect(bedtimeFor(at('2026-12-26T12:00'), '23:30')).toBe(at('2026-12-26T23:30'));
+  expect(bedtimeFor(at('2026-12-26T03:00'), '23:30')).toBe(at('2026-12-25T23:30'));
+  expect(bedtimeFor(at('2026-12-26T06:00'), '23:30')).toBe(at('2026-12-26T23:30'));
+  expect(bedtimeFor(at('2026-12-26T22:00'), '01:00')).toBe(at('2026-12-27T01:00'));
+  expect(bedtimeFor(at('2026-12-26T00:30'), '01:00')).toBe(at('2026-12-26T01:00'));
+});
+test('the curve can run on to bedtime without changing the figure for now', () => {
+  const now = new Date('2026-12-26T03:00');
+  const plain = caffeineCurve([entry], now, 5);
+  const longer = caffeineCurve([entry], now, 5, at('2026-12-26T08:00'));
+  expect(longer.remaining).toBe(plain.remaining);
+  expect(longer.points[longer.current].label).toBe('03:00');
+  expect(longer.points.at(-1)).toMatchObject({ x: 1, value: 20 });
+});
+test('daily intake is coloured against the limit', () => {
+  expect([299, 300, 400, 401].map((mg) => dayLevel(mg, 400))).toEqual([
+    'ok',
+    'warn',
+    'warn',
+    'high',
+  ]);
 });

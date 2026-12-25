@@ -2,6 +2,7 @@
   import { untrack } from 'svelte';
   import { Trash2 } from '@lucide/svelte';
   import Calendar from './Calendar.svelte';
+  import Clock from './Clock.svelte';
   import Pack from './Pack.svelte';
   import { drinks, number, type Entry, type Drink } from './demo';
   let {
@@ -17,8 +18,6 @@
   } = $props();
   let entry = $state(untrack(() => ({ ...initial })));
   let usual = $state(false);
-  // Phones open their own clock; desktop keeps a plain 24-hour field.
-  const touch = matchMedia('(pointer: coarse)').matches;
   const sizes = $derived(drinks.filter((d) => d.name === initial.drink.name));
   const changed = $derived(entry.price !== (prices[entry.drink.id] ?? entry.drink.price));
   function change(d: Drink) {
@@ -94,14 +93,7 @@
   <div class="row">
     <div class="when">Date<Calendar label="Drink date" bind:value={entry.date} /></div>
     <label>
-      Time{#if touch}<input type="time" required bind:value={entry.time} />{:else}<input
-          type="text"
-          inputmode="text"
-          pattern="([01][0-9]|2[0-3]):[0-5][0-9]"
-          title="Use 24-hour time (HH:MM)"
-          required
-          bind:value={entry.time}
-        />{/if}
+      Time<Clock bind:value={entry.time} />
     </label>
   </div>
   <div class="row">
