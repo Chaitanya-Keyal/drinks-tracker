@@ -16,3 +16,21 @@ jobs:
       - run: bun run check
       - run: bun test
       - run: bun run build
+  container:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker build -t pulltab .
+      - name: Start it read-only and wait until it's healthy
+        run: |
+          docker run -d --name pulltab --read-only --tmpfs /tmp --cap-drop ALL \
+            -v pulltab:/data -e ORIGIN=http://localhost:3000 \
+            -e AUTH_SECRET=only-for-this-test-only-for-this-test -e GOOGLE_CLIENT_ID=test \
+            -e GOOGLE_CLIENT_SECRET=test pulltab
+          for i in $(seq 30); do
+            docker exec pulltab bun -e "const r = await fetch('http://127.0.0.1:3000/api/health'); if (!r.ok) throw r.status" && exit 0
+            sleep 1
+          done
+          docker logs pulltab
+          exit 1
