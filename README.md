@@ -4,6 +4,8 @@ Log packaged drinks in one tap. Compare caffeine, sugar and spending by brand, f
 
 This is a **clickable design preview** with illustrative entries, prices and nutrition values. Reloading resets it. There are no accounts, uploads, storage or sync yet.
 
+![Pulltab preview: the favourites shelf, editing a 500 ml Pipeline Punch in dark mode, and a 30-day breakdown by drink](docs/pulltab.png)
+
 ## Try it locally
 
 With Bun installed, run `bun install --frozen-lockfile` and `bun run dev`, then open the local URL printed by Vite.
