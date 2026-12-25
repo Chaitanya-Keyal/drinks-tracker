@@ -4,7 +4,16 @@
   let { drink }: { drink: Drink } = $props();
   const id = $props.id();
   let failed = $state('');
+  let loaded = $state('');
   const photo = $derived(photos[drink.id]);
+  // The page is prerendered, so a cached photo can load before `onload` is listening.
+  function arrived(image: SVGImageElement & { decode?: () => Promise<void> }) {
+    const src = image.href.baseVal;
+    image.decode?.().then(
+      () => (loaded = src),
+      () => {},
+    );
+  }
   // Height and width in mm. Every pack is drawn to this one scale, whatever its photo's
   // proportions. Can heights are published ones; widths are the visible width in straight-on
   // photos, a touch under the nominal diameter. The bottles are estimates.
@@ -34,16 +43,41 @@
     <svg viewBox={photo.box.join(' ')} preserveAspectRatio="none">
       <clipPath {id}><path d={photo.outline} /></clipPath>
       {#key photo.src}
+        {#if loaded !== photo.src}<path class="loading" d={photo.outline} />{/if}
         <image
           href={photo.src}
           width={photo.size[0]}
           height={photo.size[1]}
           class={{ flat: photo.flat }}
+          style:filter={photo.grade}
           clip-path="url(#{id})"
+          {@attach arrived}
+          onload={() => (loaded = photo.src)}
           onerror={() => (failed = photo.src)}
         />
+        {#if photo.patch && loaded === photo.src}
+          <clipPath id="{id}-patch">
+            <ellipse
+              cx={photo.patch.area[0]}
+              cy={photo.patch.area[1]}
+              rx={photo.patch.area[2]}
+              ry={photo.patch.area[3]}
+            />
+          </clipPath>
+          <g clip-path="url(#{id})">
+            <g clip-path="url(#{id}-patch)">
+              <image
+                href={photo.src}
+                y={-photo.patch.below}
+                width={photo.size[0]}
+                height={photo.size[1]}
+                style:filter={photo.grade}
+              />
+            </g>
+          </g>
+        {/if}
       {/key}
-      {#if photo.flat}
+      {#if photo.flat && loaded === photo.src}
         <linearGradient id="{id}-round">
           <stop offset="0" stop-color="#000" stop-opacity=".58" />
           <stop offset=".045" stop-color="#000" stop-opacity=".34" />
@@ -86,6 +120,9 @@
   /* Some listings use evenly lit renders; give those the depth the real photos have. */
   .flat {
     filter: contrast(1.14) saturate(1.05);
+  }
+  .loading {
+    fill: color-mix(in srgb, var(--tint) 55%, var(--line));
   }
   .offline {
     width: var(--w);

@@ -17,7 +17,15 @@ function flipkart(page: string, file: string, size: [number, number] = [1500, 15
     size,
   };
 }
-function cutout(link: Link, edge: string, flat = false) {
+// `flat` marks evenly lit renders, which need rounded shading. `grade` is a CSS filter for a
+// dull photo. `patch` covers a blemish: an ellipse [x, y, rx, ry] is redrawn from `below` px
+// further down the same photo.
+type Finish = {
+  flat?: boolean;
+  grade?: string;
+  patch?: { area: [number, number, number, number]; below: number };
+};
+function cutout(link: Link, edge: string, finish: Finish = {}) {
   const points = edge.split(' ').map((p) => p.split(',').map(Number));
   const xs = points.map((p) => p[0]);
   const ys = points.map((p) => p[1]);
@@ -29,7 +37,7 @@ function cutout(link: Link, edge: string, flat = false) {
   };
   return {
     ...link,
-    flat,
+    ...finish,
     size: link.size ?? [1000, 1000],
     box: [x, y, Math.max(...xs) - x, Math.max(...ys) - y],
     outline:
@@ -52,14 +60,27 @@ const punch = cutout(
 );
 export const photos: Record<string, ReturnType<typeof cutout>> = {
   white: ultra,
-  // The 500 ml can carries the same artwork.
-  'white-xl': ultra,
+  'white-xl': cutout(
+    flipkart(
+      'febora-foods-monster-energy-ultra-zero-sugar-drink/p/itm5b4829dea3257',
+      'energy-sport-drink-mix/l/i/5/500-monster-energy-ultra-zero-sugar-1-febora-foods-original-imahm6bytgphsfjw.jpeg',
+      [1125, 1500],
+    ),
+    '409,322 430,315 480,310 560,308 640,310 692,314 714,321 715,333 711,342 714,356 723,376 736,398 746,418 749,440 749,1225 745,1240 732,1250 715,1260 705,1270 701,1283 690,1290 650,1297 560,1301 470,1296 438,1290 423,1282 420,1270 412,1260 397,1250 383,1240 379,1225 380,440 383,418 393,398 405,376 413,356 415,342 410,333',
+  ),
   black: cutout(
     blinkit(403174, 'f78399a1-786a-4a03-8164-c98ba1fa2e0c.jpg'),
     '376,146 390,143 500,141 610,143 622,146 620,158 632,195 632,830 614,848 600,855 500,859 400,855 385,848 367,830 367,195 380,158',
   ),
   pink: punch,
-  'pink-xl': punch,
+  'pink-xl': cutout(
+    blinkit(516699, 'rc-upload-1775574782073-298.png'),
+    '588,238 620,235 690,234 755,235 785,238 789,250 801,290 804,320 803,810 792,830 765,842 690,847 612,842 583,830 571,810 570,320 573,290 584,250',
+    {
+      grade: 'brightness(1.08) contrast(1.16) saturate(1.08)',
+      patch: { area: [794, 307, 16, 32], below: 62 },
+    },
+  ),
   mango: cutout(
     blinkit(516698, 'rc-upload-1776257268034-112.png'),
     '598,183 600,182 812,182 814,183 816,192 824,205 835,233 834,801 818,826 775,849 703,861 632,849 589,827 571,801 571,233 584,205 595,192',
@@ -79,7 +100,7 @@ export const photos: Record<string, ReturnType<typeof cutout>> = {
       [1500, 1340],
     ),
     '199,108 230,103 397,98 565,103 594,108 595,118 603,135 625,155 640,172 644,195 644,1256 625,1268 595,1282 586,1298 540,1308 397,1314 255,1308 207,1298 196,1282 168,1268 149,1256 149,195 153,172 168,155 190,135 199,118',
-    true,
+    { flat: true },
   ),
   zero: cutout(
     flipkart(
@@ -88,7 +109,7 @@ export const photos: Record<string, ReturnType<typeof cutout>> = {
       [1500, 676],
     ),
     '681,4 695,1 755,0 815,1 830,4 830,9 835,15 845,24 849,34 850,45 850,442 837,449 829,458 810,462 755,466 700,462 682,458 674,449 662,442 662,45 663,34 667,25 677,15 681,9',
-    true,
+    { flat: true },
   ),
   diet: cutout(
     flipkart(
@@ -96,7 +117,7 @@ export const photos: Record<string, ReturnType<typeof cutout>> = {
       'aerated-drink/4/o/f/-original-imahrjkpnv6fedvg.jpeg',
     ),
     '185,162 205,150 260,140 400,135 560,141 595,150 607,161 608,184 611,205 621,245 628,270 629,300 628,1305 621,1325 605,1340 599,1353 575,1364 400,1370 240,1365 194,1354 188,1340 169,1322 162,1300 162,290 164,268 173,245 187,205 183,184',
-    true,
+    { flat: true },
   ),
   lime: cutout(
     blinkit(582163, 'd3b911b6-1215-4aa5-b7cb-9015ebf9183c.png'),
