@@ -177,7 +177,7 @@
         aria-label={dark ? 'Light mode' : 'Dark mode'}
         onclick={() => {
           dark = !dark;
-          document.documentElement.style.colorScheme = dark ? 'dark' : 'light';
+          document.documentElement.dataset.theme = dark ? 'dark' : 'light';
         }}
       >
         {#if dark}<Sun size={21} />{:else}<Moon size={21} />{/if}
