@@ -16,7 +16,6 @@
     ArrowLeft,
   } from '@lucide/svelte';
   import { drinks, day, number, totals, demoEntries, type Entry, type Drink } from '#lib/demo.ts';
-  import { photos } from '#lib/photos.ts';
   import Pack from '#lib/Pack.svelte';
   import Totals from '#lib/Totals.svelte';
   import Shelf from '#lib/Shelf.svelte';
@@ -24,6 +23,7 @@
   import Week from '#lib/Week.svelte';
   import Caffeine from '#lib/Caffeine.svelte';
   import Calendar from '#lib/Calendar.svelte';
+  import Privacy from '#lib/Privacy.svelte';
   import Picker from '#lib/Picker.svelte';
   import EntryForm from '#lib/EntryForm.svelte';
 
@@ -264,6 +264,8 @@
     </div>
   {:else if page === 'Stats'}
     <Stats {entries} {today} />
+  {:else if page === 'Privacy and credits'}
+    <Privacy />
   {:else}
     <section class="panel stack">
       <h2>Surface and type</h2>
@@ -303,7 +305,9 @@
   {/if}
   <footer class="heading">
     <span class="grow">Preview with sample data. It resets on reload.</span>
-    <button class="link" onclick={() => open('Image credits')}>Image credits</button><button
+    <button class="link" onclick={() => navigate('Privacy and credits')}>
+      Privacy and credits
+    </button><button
       class="link"
       onclick={() => navigate(page === 'Design system' ? 'Today' : 'Design system')}
     >
@@ -321,18 +325,7 @@
     <h1 id="sheet-title">{sheet}</h1>
     <button class="icon" aria-label="Close" onclick={() => dialog.close()}><X /></button>
   </div>
-  {#if sheet === 'Image credits'}
-    <p>
-      Pack photos are linked from Blinkit and Flipkart for identification. Packaging can vary by
-      market and size. Green Apple shows the larger bottle. Names and images belong to their
-      respective owners.
-    </p>
-    {#each drinks as drink}
-      <a class="item row" href={photos[drink.id].source} rel="noreferrer" target="_blank">
-        <Pack {drink} />{drink.brand} · {drink.name} · {drink.ml} ml
-      </a>
-    {/each}
-  {:else if sheet === 'Edit favourites' || sheet === 'Add drink'}
+  {#if sheet === 'Edit favourites' || sheet === 'Add drink'}
     <Picker
       {prices}
       {favourites}

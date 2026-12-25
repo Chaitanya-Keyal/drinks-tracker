@@ -432,7 +432,6 @@ dialog .done {
   .item:hover {
     color: var(--accent);
   }
-  a.item:hover,
   .link:hover {
     color: var(--accent);
     text-decoration: underline;
@@ -655,11 +654,6 @@ dialog .done {
   }
 }
 
-a.item {
-  color: var(--ink);
-  text-decoration-color: var(--accent);
-  text-underline-offset: 4px;
-}
 .panel {
   box-shadow: 0 5px 14px #00000004;
 }
