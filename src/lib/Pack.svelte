@@ -7,17 +7,18 @@
   const photo = $derived(photos[drink.id]);
   // These two were shot from below, so the can narrows towards the lid.
   const tapered = $derived(drink.id === 'red' || drink.id === 'zero');
-  // Relative heights, softened a little from life so small cans stay readable.
-  const height = $derived(
+  // Height and width in mm. Every pack is drawn to this one scale, whatever its photo's
+  // proportions. Cans use published sizes; the bottles are estimates.
+  const [tall, wide] = $derived(
     drink.brand === 'Paper Boat'
       ? drink.ml > 400
-        ? 1.28
-        : 1.02
+        ? [240, 65]
+        : [165, 54]
       : drink.ml >= 500
-        ? 1.06
+        ? [168, 66.5]
         : drink.ml >= 350
-          ? 1
-          : 0.94,
+          ? [156.6, 58]
+          : [135, 58],
   );
 </script>
 
@@ -25,10 +26,11 @@
   class={['pack', { bottle: drink.brand === 'Paper Boat' }]}
   aria-hidden="true"
   style:--tint={drink.colour}
-  style:--tall={height}
+  style:--tall={tall / 156.6}
+  style:--wide={wide / 156.6}
 >
   {#if photo && failed !== photo.src}
-    <svg class={{ tapered }} viewBox={photo.box.join(' ')}>
+    <svg class={{ tapered }} viewBox={photo.box.join(' ')} preserveAspectRatio="none">
       <clipPath {id}><path d={photo.outline} /></clipPath>
       {#key photo.src}
         <image
@@ -48,8 +50,9 @@
 <style>
   .pack {
     --h: calc(var(--size, 48px) * var(--tall));
+    --w: calc(var(--size, 48px) * var(--wide));
     height: var(--h);
-    min-width: calc(var(--size, 48px) * 0.46);
+    min-width: calc(var(--size, 48px) * 0.43);
     display: grid;
     place-items: end center;
     flex: none;
@@ -60,7 +63,7 @@
   svg {
     display: block;
     height: var(--h);
-    width: auto;
+    width: var(--w);
   }
   /* Tilt the lid forward to square up the sides; the shorter box offsets the added height. */
   .tapered {
@@ -69,7 +72,7 @@
     transform-origin: bottom;
   }
   .offline {
-    width: calc(var(--h) * 0.38);
+    width: var(--w);
     height: var(--h);
     border-radius: 16% / 8%;
     background:
@@ -89,7 +92,6 @@
     box-shadow: 0 0 1px #0004;
   }
   .bottle .offline {
-    width: calc(var(--h) * 0.27);
     clip-path: polygon(25% 0, 75% 0, 75% 19%, 100% 32%, 100% 100%, 0 100%, 0 32%, 25% 19%);
   }
 </style>

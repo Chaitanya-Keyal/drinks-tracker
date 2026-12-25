@@ -255,9 +255,9 @@
   }
   .podium {
     position: relative;
-    --size: 112px;
+    --size: 88px;
     width: 185px;
-    height: var(--size);
+    height: calc(var(--size) * 1.3);
     flex: none;
     display: grid;
     place-items: center;
@@ -298,7 +298,7 @@
       min-height: 86px;
     }
     .podium {
-      --size: 72px;
+      --size: 58px;
       width: 109px;
       margin-right: 0;
     }
@@ -314,7 +314,7 @@
   }
   @media (max-width: 360px) {
     .podium {
-      --size: 58px;
+      --size: 47px;
       width: 86px;
     }
   }

@@ -24,7 +24,14 @@
   </div>
   <div class="fridge">
     {#each Array(Math.floor(favourites.length / 4) + 1) as _, i}
-      <div class="shelf">
+      <div
+        class="shelf"
+        style:--room={favourites
+          .slice(i * 4, i * 4 + 4)
+          .some((d) => d.brand === 'Paper Boat' && d.ml > 400)
+          ? 1.64
+          : 1.24}
+      >
         {#each favourites.slice(i * 4, i * 4 + 4) as d (d.id)}
           <button
             aria-label="Log {d.name}, {d.ml} ml"
@@ -65,8 +72,8 @@
     container-type: inline-size;
   }
   .shelf {
-    --size: clamp(96px, 33cqw, 168px);
-    --height: calc(var(--size) * 1.42);
+    --size: clamp(88px, 31cqw, 158px);
+    --height: calc(var(--size) * var(--room));
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
     align-items: start;
