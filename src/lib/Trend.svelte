@@ -10,80 +10,81 @@
   }: { points: Point[]; metric: Metric; rolling?: boolean; title: string } = $props();
   let selected = $state<number | null>(null);
   const max = $derived(Math.max(1, ...points.map((p) => p.value)));
-  const unit = $derived(10 ** Math.floor(Math.log10(max)));
-  const spacing = $derived(
-    Math.max(metric === 'count' ? 1 : 0.25, (Math.ceil((max / unit) * 2) * unit) / 8),
-  );
-  const ceiling = $derived(spacing * 4);
+  // Round steps (1, 2, 5, 10...) so every gridline has a sensible label.
+  const spacing = $derived.by(() => {
+    const unit = 10 ** Math.floor(Math.log10(max / 4));
+    const steps = metric === 'count' ? [1, 2, 5, 10] : [1, 2, 2.5, 5, 10];
+    return Math.max(metric === 'count' ? 1 : 0.25, unit * steps.find((s) => s * unit * 4 >= max)!);
+  });
+  const lines = $derived(Math.ceil(max / spacing));
+  const ceiling = $derived(spacing * lines);
   const line = $derived(
     points.map((p) => `${p.x * 1000},${200 - (p.value / ceiling) * 200}`).join(' '),
   );
+  // Totals per day are separate amounts, so they're bars. The rolling estimate is a line.
+  const at = (i: number) => (rolling ? points[i].x : (i + 0.5) / points.length);
   const point = $derived(selected === null ? undefined : points[selected]);
   const ticks = $derived(
     rolling
-      ? ['24h ago', '18h', '12h', '6h', 'Now']
-      : Array.from(
-          { length: Math.min(5, points.length) },
-          (_, i) =>
-            points[
-              Math.round((i * (points.length - 1)) / Math.min(4, points.length - 1))
-            ].label.split(' – ')[0],
-        ),
+      ? ['24h ago', '18h', '12h', '6h', 'Now'].map((label, i) => ({ label, x: i / 4 }))
+      : (points[0]?.label === '00:00'
+          ? [0, 6, 12, 18, 23]
+          : Array.from({ length: Math.min(5, points.length) }, (_, i) =>
+              Math.round((i * (points.length - 1)) / Math.max(1, Math.min(4, points.length - 1))),
+            )
+        ).map((i) => ({ label: points[i].label.split(' – ')[0], x: at(i) })),
   );
   function inspect(e: PointerEvent & { currentTarget: HTMLInputElement }) {
     const rect = e.currentTarget.getBoundingClientRect();
     const x = (e.clientX - rect.left) / rect.width;
-    selected = points.reduce(
-      (a, p, i) => (Math.abs(x - p.x) <= Math.abs(x - points[a].x) ? i : a),
-      0,
-    );
+    selected = points.reduce((a, _, i) => (Math.abs(x - at(i)) <= Math.abs(x - at(a)) ? i : a), 0);
   }
 </script>
 
 {#if points.length}
   <div class={['graph', { rolling }]}>
     <div class="canvas">
-      {#each [0, 1, 2, 3, 4] as i}
-        {#if metric !== 'count' || Number.isInteger((ceiling * i) / 4)}<span
-            class="gridline"
-            style:bottom="{25 * i}%"
-          >
-            <span>{number((ceiling * i) / 4)}</span>
-          </span>{/if}
-      {/each}
-      <svg viewBox="0 0 1000 200" preserveAspectRatio="none" aria-hidden="true">
-        <defs>
-          <linearGradient {id} x1="0" x2="0" y1="0" y2="1">
-            <stop stop-color="currentColor" stop-opacity=".35" /><stop
-              offset="1"
-              stop-color="currentColor"
-              stop-opacity=".015"
-            />
-          </linearGradient>
-        </defs>
-        <polygon points="0,200 {line} 1000,200" fill="url(#{id})" />
-        <polyline
-          points={line}
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2.5"
-          stroke-linejoin="round"
-          stroke-linecap="round"
-          vector-effect="non-scaling-stroke"
-        />
-      </svg>
-      {#if !rolling && points.length <= 31}{#each points as p}<i
-            style:left="{100 * p.x}%"
-            style:bottom="{(100 * p.value) / ceiling}%"
-          ></i>{/each}{/if}
+      {#each { length: lines + 1 } as _, i}<span
+          class="gridline"
+          style:bottom="{(100 * i) / lines}%"
+        >
+          <span>{number(spacing * i)}</span>
+        </span>{/each}
+      {#if rolling}<svg viewBox="0 0 1000 200" preserveAspectRatio="none" aria-hidden="true">
+          <defs>
+            <linearGradient {id} x1="0" x2="0" y1="0" y2="1">
+              <stop stop-color="currentColor" stop-opacity=".35" /><stop
+                offset="1"
+                stop-color="currentColor"
+                stop-opacity=".015"
+              />
+            </linearGradient>
+          </defs>
+          <polygon points="0,200 {line} 1000,200" fill="url(#{id})" />
+          <polyline
+            points={line}
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2.5"
+            stroke-linejoin="round"
+            stroke-linecap="round"
+            vector-effect="non-scaling-stroke"
+          />
+        </svg>{:else}
+        <div class="bars" aria-hidden="true">
+          {#each points as p, i}<span
+              class={{ on: selected === i }}
+              style:height="{(100 * p.value) / ceiling}%"
+            ></span>{/each}
+        </div>
+      {/if}
       {#if point}
-        <div class="cross" style:left="{point.x * 100}%"></div>
-        <output style:left="clamp(86px, {point.x * 100}%, 100% - 86px)">
+        {#if rolling}<div class="cross" style:left="{point.x * 100}%"></div>{/if}
+        <output style:left="clamp(86px, {at(selected!) * 100}%, 100% - 86px)">
           {point.label} · <b>{format(point.value, metric)}</b>
         </output>
       {/if}
-      {#each [point ?? points[points.length - 1]] as p}<i
-          class="active"
+      {#each rolling ? [point ?? points[points.length - 1]] : [] as p}<i
           style:left="{100 * p.x}%"
           style:bottom="{(100 * p.value) / ceiling}%"
         ></i>{/each}
@@ -105,7 +106,9 @@
       />
     </div>
     <div class="ticks">
-      {#each ticks as tick}<span>{tick}</span>{/each}
+      {#each ticks as tick}<span style:left="clamp(14px, {tick.x * 100}%, 100% - 14px)">
+          {tick.label}
+        </span>{/each}
     </div>
   </div>
 {/if}
@@ -117,6 +120,9 @@
     color: var(--series);
     font-size: 12px;
     font-variant-numeric: tabular-nums;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
   }
   .rolling {
     --series: var(--mint);
@@ -124,10 +130,12 @@
   }
   .canvas {
     position: relative;
-    height: clamp(145px, 17vw, 222px);
+    flex: 1;
+    min-height: clamp(150px, 17vw, 222px);
+    max-height: 340px;
   }
   .rolling .canvas {
-    height: 112px;
+    min-height: 112px;
   }
   svg,
   .canvas input {
@@ -153,16 +161,10 @@
     position: absolute;
     transform: translate(-50%, 50%);
     border-radius: 100%;
-    background: var(--paper);
-    border: 2px solid currentColor;
-    width: 8px;
-    height: 8px;
-  }
-  .active {
     width: 12px;
     height: 12px;
     background: currentColor;
-    border-color: var(--paper);
+    border: 2px solid var(--paper);
     box-shadow: 0 0 0 5px color-mix(in srgb, currentColor 20%, transparent);
   }
   .cross {
@@ -196,15 +198,36 @@
     outline: 2px solid var(--accent);
     outline-offset: 4px;
   }
-  .ticks {
+  .bars {
+    position: absolute;
+    inset: 0;
     display: flex;
-    justify-content: space-between;
-    margin: 14px -6px 0;
+    align-items: end;
+  }
+  .bars span {
+    flex: 1;
+  }
+  .bars span::before {
+    content: '';
+    display: block;
+    width: min(72%, 34px);
+    height: 100%;
+    margin: auto;
+    border-radius: 4px 4px 0 0;
+    background: currentColor;
+  }
+  .bars:has(.on) span:not(.on) {
+    opacity: 0.42;
+  }
+  .ticks {
+    position: relative;
+    height: 17px;
+    margin-top: 12px;
     color: var(--sub);
   }
-  @media (max-width: 480px) {
-    .ticks span:nth-child(even):not(:last-child) {
-      display: none;
-    }
+  .ticks span {
+    position: absolute;
+    transform: translateX(-50%);
+    white-space: nowrap;
   }
 </style>

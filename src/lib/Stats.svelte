@@ -13,7 +13,7 @@
     Box,
   } from '@lucide/svelte';
   import { day, drinks, totals, type Entry } from './demo';
-  import { format, shortDate, metrics, series, type Metric } from './insights';
+  import { format, span, metrics, series, type Metric } from './insights';
   import Pack from './Pack.svelte';
   import Trend from './Trend.svelte';
   import Calendar from './Calendar.svelte';
@@ -29,10 +29,19 @@
   const keys = Object.keys(metrics) as Metric[];
   const icons = { count: GlassWater, price: Wallet, caffeine: Zap, sugar: Box };
   const switches = keys.map((key) => ({ key, Icon: icons[key] }));
-  const presets = [1, 7, 30, 90, 365];
+  const all = -1;
+  const presets = [1, 7, 30, 90, 365, all];
+  const names: Record<number, string> = { 1: 'Today', 365: '1Y', [all]: 'All' };
+  const basis = { count: 'count', caffeine: 'caffeine', sugar: 'sugar', price: 'spend' };
   const brands = [...new Set(drinks.map((d) => d.brand))];
   const until = $derived(range ? day(0, today) : end);
-  const since = $derived(range ? day(1 - range, today) : start);
+  const since = $derived(
+    range === all
+      ? entries.reduce((first, e) => (e.date < first ? e.date : first), day(0, today))
+      : range
+        ? day(1 - range, today)
+        : start,
+  );
   const product = $derived(drinks.find((d) => d.id === choice));
   const filtered = $derived(
     entries.filter(
@@ -55,6 +64,8 @@
       `${d.brand} ${d.name} ${d.ml} ml`.toLowerCase().includes(search.toLowerCase().trim()),
     ),
   );
+  // The wall grows on request, so a long history doesn't render thousands of packs.
+  let shown = $state(42);
   function pick(item: string) {
     choice = item;
     picker.close();
@@ -82,10 +93,10 @@
       <div class="segmented" role="group" aria-label="Period">
         {#each presets as n}<button
             aria-pressed={range === n}
-            aria-label={n === 1 ? 'Today' : `Last ${n} days`}
+            aria-label={n === 1 ? 'Today' : n === all ? 'All time' : `Last ${n} days`}
             onclick={() => (range = n)}
           >
-            {n === 1 ? 'Today' : n === 365 ? '1Y' : n + 'D'}
+            {names[n] ?? n + 'D'}
           </button>{/each}
         <button
           aria-label="Custom dates"
@@ -99,7 +110,7 @@
           <CalendarDays size={17} />
         </button>
       </div>
-      {#if range}<small>{shortDate(since)} – {shortDate(until)} {until.slice(0, 4)}</small>
+      {#if range}<small>{span(since, until)}</small>
       {:else}<div class="row dates">
           <Calendar label="From" bind:value={start} max={end} /><Calendar
             label="To"
@@ -152,7 +163,7 @@
     <section class="panel rankings">
       <div class="heading">
         <h2><Trophy size={19} /> Top drinks</h2>
-        <small>{metrics[metric]}</small>
+        <small>By {basis[metric]}</small>
       </div>
       {#each ranks.slice(0, expanded ? ranks.length : 6) as row, index (row.d.id)}
         <button
@@ -185,8 +196,11 @@
         <h2>Your shelf</h2>
         <small>{sums.count} logged · {ranks.length} different packs</small>
       </div>
-      <div class="wall">
-        {#each filtered as { drink, date }}<button
+      <div
+        class="wall"
+        style:--room={filtered.slice(0, shown).some((e) => e.drink.ml >= 600) ? 1.58 : 1.16}
+      >
+        {#each filtered.slice(0, shown) as { drink, date }}<button
             title="{drink.name}, {date}"
             aria-label="Filter to {drink.name}, {drink.ml} ml"
             onclick={() => {
@@ -197,6 +211,9 @@
             <Pack {drink} />
           </button>{/each}
       </div>
+      {#if filtered.length > shown}<button class="link more" onclick={() => (shown += 84)}>
+          Show older drinks
+        </button>{/if}
     </section>
   {/if}
 </div>
@@ -250,13 +267,13 @@
     justify-content: space-between;
     align-items: center;
     margin-bottom: 12px;
-    min-height: 124px;
+    min-height: 140px;
     isolation: isolate;
   }
   .podium {
     position: relative;
-    --size: 88px;
-    width: 185px;
+    --size: 102px;
+    width: 212px;
     height: calc(var(--size) * 1.3);
     flex: none;
     display: grid;
@@ -295,11 +312,11 @@
   }
   @media (max-width: 620px) {
     .overview {
-      min-height: 86px;
+      min-height: 98px;
     }
     .podium {
-      --size: 58px;
-      width: 109px;
+      --size: 72px;
+      width: 136px;
       margin-right: 0;
     }
     .overview h2 {
@@ -314,8 +331,8 @@
   }
   @media (max-width: 360px) {
     .podium {
-      --size: 47px;
-      width: 86px;
+      --size: 60px;
+      width: 112px;
     }
   }
   .title,
@@ -343,9 +360,11 @@
     display: grid;
     grid-template-columns: minmax(0, 1.55fr) minmax(340px, 1fr);
     gap: var(--space);
-    align-items: start;
+    align-items: stretch;
   }
   .trend {
+    display: flex;
+    flex-direction: column;
     background: linear-gradient(
       145deg,
       color-mix(in srgb, var(--chart) 10%, var(--paper)),
@@ -427,8 +446,8 @@
     width: 100%;
     text-align: left;
     gap: 12px;
-    min-height: 78px;
-    --size: 51px;
+    min-height: 76px;
+    --size: 46px;
   }
   .rank:hover,
   .measures button:hover {
@@ -466,17 +485,28 @@
     margin-bottom: 6px;
   }
   .wall {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 12px 0;
-    margin-top: 20px;
+    --size: 74px;
+    --row: calc(var(--size) * var(--room));
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(50px, 1fr));
+    grid-auto-rows: var(--row);
+    gap: 15px 0;
+    margin-top: 12px;
+    padding-bottom: 3px;
+    /* One full-width shelf under every row, even when the last row is short. */
+    background: repeating-linear-gradient(
+      transparent 0 var(--row),
+      var(--line) 0 calc(var(--row) + 3px),
+      transparent 0 calc(var(--row) + 15px)
+    );
   }
   .wall button {
-    --size: 70px;
     align-items: end;
-    width: 48px;
-    border-bottom: 3px solid var(--line);
     transition: transform var(--speed);
+  }
+  .more {
+    margin: 8px auto -8px;
+    display: flex;
   }
   .wall button:hover {
     transform: translateY(-6px);

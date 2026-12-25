@@ -7,6 +7,12 @@ export const format = (v: number, m: Metric) =>
   { caffeine: ' mg', sugar: ' g', price: '', count: '' }[m];
 export const shortDate = (s: string) =>
   new Date(s + 'T12:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+// "26 Dec 2026", "27 Nov – 26 Dec 2026", or both years when they differ.
+export function span(since: string, until: string) {
+  const year = (s: string) => ' ' + s.slice(0, 4);
+  if (since === until) return shortDate(until) + year(until);
+  return `${shortDate(since)}${since.slice(0, 4) === until.slice(0, 4) ? '' : year(since)} – ${shortDate(until)}${year(until)}`;
+}
 export type Point = { x: number; value: number; label: string };
 const hour = 3600000;
 const clock = (date: number) => new Date(date).toTimeString().slice(0, 5);
@@ -57,6 +63,11 @@ export function series(entries: Entry[], since: string, until: string, metric: M
   const step = days <= 31 ? 1 : days <= 180 ? 7 : Math.ceil(days / 24);
   const length = hourly ? 24 : Math.ceil(days / step);
   const from = new Date(since + 'T12:00');
+  // Past a year, a day and month alone would be ambiguous.
+  const name = (s: string) =>
+    days > 366
+      ? new Date(s + 'T12:00').toLocaleDateString('en-GB', { month: 'short', year: 'numeric' })
+      : shortDate(s);
   const buckets = Array.from({ length }, () => [] as Entry[]);
   for (const e of entries) {
     if (e.date < since || e.date > until) continue;
@@ -66,8 +77,8 @@ export function series(entries: Entry[], since: string, until: string, metric: M
     buckets[index].push(e);
   }
   return buckets.map((bucket, i) => {
-    const first = shortDate(day(i * step, from)),
-      last = shortDate(day(Math.min(days - 1, (i + 1) * step - 1), from));
+    const first = name(day(i * step, from)),
+      last = name(day(Math.min(days - 1, (i + 1) * step - 1), from));
     return {
       x: i / Math.max(1, length - 1),
       label: hourly

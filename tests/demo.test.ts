@@ -23,7 +23,7 @@ test('the two Pipeline Punch sizes and Paper Boat flavours stay distinct', () =>
   expect(drinks.find((d) => d.name === 'Green Apple')).toMatchObject({ ml: 250, price: 20 });
 });
 
-import { caffeineCurve, series } from '../src/lib/insights';
+import { caffeineCurve, series, span } from '../src/lib/insights';
 const entry = { drink: drinks[8], fraction: 0.5, price: 320, date: '2026-12-25', time: '22:00' };
 test('midnight does not reset caffeine and a half can decays over five hours', () => {
   const now = new Date('2026-12-26T03:00');
@@ -48,4 +48,20 @@ test('daily, hourly and grouped totals include empty intervals and the last day'
   expect(
     series(entries, '2026-01-01', '2026-12-26', 'count').reduce((a, p) => a + p.value, 0),
   ).toBe(2);
+});
+test('date ranges name one day once and show both years when they differ', () => {
+  expect(span('2026-12-26', '2026-12-26')).toBe('26 Dec 2026');
+  expect(span('2026-11-27', '2026-12-26')).toBe('27 Nov – 26 Dec 2026');
+  expect(span('2024-05-01', '2026-12-26')).toBe('1 May 2024 – 26 Dec 2026');
+});
+test('an all-time range over several years keeps every drink and labels the years', () => {
+  const points = series(
+    [entry, { ...entry, date: '2024-05-01' }],
+    '2024-05-01',
+    '2026-12-26',
+    'count',
+  );
+  expect(points.length).toBeLessThanOrEqual(31);
+  expect(points.reduce((a, p) => a + p.value, 0)).toBe(2);
+  expect(points[0].label).toContain('2024');
 });
