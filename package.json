@@ -3,6 +3,10 @@
 	"version": "0.0.1",
 	"private": true,
 	"type": "module",
+	"packageManager": "bun@1.5.0",
+	"engines": {
+		"bun": ">=1.4"
+	},
 	"imports": {
 		"#lib/*": "./src/lib/*"
 	},
@@ -16,13 +20,13 @@
 	},
 	"devDependencies": {
 		"@sveltejs/adapter-node": "^6.0.8",
-		"@sveltejs/kit": "^3.2.0",
-		"@sveltejs/vite-plugin-svelte": "^7.3.1",
+		"@sveltejs/kit": "^3.7.0",
+		"@sveltejs/vite-plugin-svelte": "^7.4.0",
 		"@types/bun": "^1.5.0",
-		"svelte": "^5.57.3",
-		"svelte-check": "^4.7.8",
-		"typescript": "^6.0.3",
-		"vite": "^8.3.8"
+		"svelte": "^5.63.0",
+		"svelte-check": "^4.8.2",
+		"typescript": "6",
+		"vite": "^8.4.6"
 	},
 	"dependencies": {
 		"@fontsource-variable/dm-sans": "^6.0.0",
