@@ -65,8 +65,8 @@
     container-type: inline-size;
   }
   .shelf {
-    --size: clamp(74px, 27cqw, 138px);
-    --height: calc(var(--size) * 1.29);
+    --size: clamp(96px, 33cqw, 168px);
+    --height: calc(var(--size) * 1.42);
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
     align-items: start;
@@ -96,10 +96,6 @@
       ),
       radial-gradient(ellipse at 50% 0, #fff 8%, #e8f1f0 72%, #becdcd 115%);
   }
-  .slot :global(.pack) {
-    mix-blend-mode: multiply;
-  }
-
   .shelf button:focus-visible {
     outline-color: var(--accent);
   }

@@ -155,7 +155,7 @@
 <svelte:head><title>Pulltab · Drinks tracker preview</title></svelte:head>
 {#snippet logRow(e: Entry, index: number)}
   <button class="row item" id="today-{index}" onclick={() => details(e.drink, e)}>
-    <Pack lazy={page === 'History'} drink={e.drink} />
+    <Pack drink={e.drink} />
     <span class="grow">
       {e.drink.name}<small>
         {number(e.drink.ml * e.fraction)} ml · {number(e.drink.caffeine * e.fraction)} mg caffeine

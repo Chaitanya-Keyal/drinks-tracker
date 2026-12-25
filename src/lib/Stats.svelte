@@ -194,7 +194,7 @@
               window.scrollTo(0, 0);
             }}
           >
-            <Pack lazy {drink} />
+            <Pack {drink} />
           </button>{/each}
       </div>
     </section>

@@ -1,27 +1,45 @@
 <script lang="ts">
   import type { Drink } from './demo';
   import { photos } from './photos';
-  let { drink, lazy = false }: { drink: Drink; lazy?: boolean } = $props();
+  let { drink }: { drink: Drink } = $props();
+  const id = $props.id();
   let failed = $state('');
   const photo = $derived(photos[drink.id]);
+  // These two were shot from below, so the can narrows towards the lid.
+  const tapered = $derived(drink.id === 'red' || drink.id === 'zero');
+  // Relative heights, softened a little from life so small cans stay readable.
+  const height = $derived(
+    drink.brand === 'Paper Boat'
+      ? drink.ml > 400
+        ? 1.28
+        : 1.02
+      : drink.ml >= 500
+        ? 1.06
+        : drink.ml >= 350
+          ? 1
+          : 0.94,
+  );
 </script>
 
 <span
-  class={['pack', { bottle: drink.brand === 'Paper Boat', short: drink.ml <= 300 }]}
+  class={['pack', { bottle: drink.brand === 'Paper Boat' }]}
   aria-hidden="true"
   style:--tint={drink.colour}
+  style:--tall={height}
 >
   {#if photo && failed !== photo.src}
-    {#key photo.src}
-      <img
-        src={photo.src}
-        alt=""
-        loading={lazy ? 'lazy' : 'eager'}
-        referrerpolicy="no-referrer"
-        draggable="false"
-        onerror={() => (failed = photo.src)}
-      />
-    {/key}
+    <svg class={{ tapered }} viewBox={photo.box.join(' ')}>
+      <clipPath {id}><path d={photo.outline} /></clipPath>
+      {#key photo.src}
+        <image
+          href={photo.src}
+          width="1000"
+          height="1000"
+          clip-path="url(#{id})"
+          onerror={() => (failed = photo.src)}
+        />
+      {/key}
+    </svg>
   {:else}
     <span class="offline"></span>
   {/if}
@@ -29,35 +47,30 @@
 
 <style>
   .pack {
-    --h: var(--size, 48px);
+    --h: calc(var(--size, 48px) * var(--tall));
     height: var(--h);
-    width: calc(var(--size, 48px) * 0.5);
+    min-width: calc(var(--size, 48px) * 0.46);
     display: grid;
-    place-items: center;
-    position: relative;
+    place-items: end center;
     flex: none;
     pointer-events: none;
-    filter: drop-shadow(1px 3px 2px #0002);
-  }
-  .bottle {
-    --h: calc(var(--size, 48px) * 1.13);
-  }
-  .short {
-    --h: calc(var(--size, 48px) * 0.88);
-  }
-  img {
-    width: 100%;
-    height: 100%;
-    position: absolute;
-    inset: 0;
-    object-fit: cover;
-    object-position: center;
-    clip-path: inset(0 round 10%);
     user-select: none;
+    filter: drop-shadow(0 1px 1.5px #0004);
+  }
+  svg {
+    display: block;
+    height: var(--h);
+    width: auto;
+  }
+  /* Tilt the lid forward to square up the sides; the shorter box offsets the added height. */
+  .tapered {
+    height: calc(var(--h) * 0.85);
+    transform: perspective(var(--h)) rotateX(-11deg);
+    transform-origin: bottom;
   }
   .offline {
-    width: 84%;
-    height: 98%;
+    width: calc(var(--h) * 0.38);
+    height: var(--h);
     border-radius: 16% / 8%;
     background:
       linear-gradient(90deg, #0004, transparent 7%, #fff6 25%, transparent 48%, #0003 92%, #fff3),
@@ -76,6 +89,7 @@
     box-shadow: 0 0 1px #0004;
   }
   .bottle .offline {
+    width: calc(var(--h) * 0.27);
     clip-path: polygon(25% 0, 75% 0, 75% 19%, 100% 32%, 100% 100%, 0 100%, 0 32%, 25% 19%);
   }
 </style>
