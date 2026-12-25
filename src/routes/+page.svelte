@@ -15,7 +15,7 @@
     Check,
     ArrowLeft,
   } from '@lucide/svelte';
-  import { drinks, day, number, demoEntries, type Entry, type Drink } from '#lib/demo.ts';
+  import { drinks, day, number, totals, demoEntries, type Entry, type Drink } from '#lib/demo.ts';
   import { photos } from '#lib/photos.ts';
   import Pack from '#lib/Pack.svelte';
   import Totals from '#lib/Totals.svelte';
@@ -247,7 +247,10 @@
           <section class="panel log history">
             <div class="heading">
               <h2>{dateLabel(new Date(date + 'T12:00'))}</h2>
-              <small>{items.length} {items.length === 1 ? 'drink' : 'drinks'}</small>
+              <small>
+                {items.length}
+                {items.length === 1 ? 'drink' : 'drinks'}, {number(totals(items).caffeine)} mg
+              </small>
             </div>
             {#each items as e (e)}{@render logRow(e, history.indexOf(e))}{/each}
           </section>
@@ -255,7 +258,7 @@
       </div>
       <section class="panel weekly">
         <h2>Last 7 days</h2>
-        <Week {entries} {today} />
+        <Week {entries} {today} bind:value={historyDate} />
       </section>
     </div>
   {:else if page === 'Stats'}
@@ -297,7 +300,7 @@
     </div>
   {/if}
   <footer class="heading">
-    <span>Preview · Sample data resets on reload</span>
+    <span class="grow">Preview with sample data. It resets on reload.</span>
     <button class="link" onclick={() => open('Image credits')}>Image credits</button><button
       class="link"
       onclick={() => navigate(page === 'Design system' ? 'Today' : 'Design system')}
@@ -319,8 +322,8 @@
   {#if sheet === 'Image credits'}
     <p>
       Pack photos are linked from Blinkit and Flipkart for identification. Packaging can vary by
-      market and size. Green Apple shows the larger bottle, and the 500 ml Ultra White and Pipeline
-      Punch show the 350 ml cans. Names and images belong to their respective owners.
+      market and size. Green Apple shows the larger bottle. Names and images belong to their
+      respective owners.
     </p>
     {#each drinks as drink}
       <a class="item row" href={photos[drink.id].source} rel="noreferrer" target="_blank">
@@ -336,9 +339,9 @@
       pick={sheet === 'Edit favourites' ? toggle : (d) => details(d)}
       scan={() => open('Photo preview')}
     />
-    {#if sheet === 'Edit favourites'}<button class="primary done" onclick={() => dialog.close()}>
-        Done
-      </button>{/if}
+    {#if sheet === 'Edit favourites'}<div class="done">
+        <button class="primary" onclick={() => dialog.close()}>Done</button>
+      </div>{/if}
   {:else if sheet === 'Photo preview'}
     <p>Example match only. Camera recognition isn’t connected in this preview.</p>
     {#each [drinks[0], drinks[8], drinks[4]] as d}<button

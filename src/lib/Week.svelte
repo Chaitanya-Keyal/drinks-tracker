@@ -1,14 +1,19 @@
 <script lang="ts">
   import { day, type Entry } from './demo';
-  let { entries, today }: { entries: Entry[]; today: Date } = $props();
+  let {
+    entries,
+    today,
+    value = $bindable(''),
+  }: { entries: Entry[]; today: Date; value?: string } = $props();
   const week = $derived(
     Array.from({ length: 7 }, (_, i) => {
-      const date = day(i - 6, today);
-      const d = new Date(date + 'T12:00');
+      const key = day(i - 6, today);
+      const d = new Date(key + 'T12:00');
       return {
-        count: entries.filter((e) => e.date === date).length,
+        key,
+        count: entries.filter((e) => e.date === key).length,
         label: d.toLocaleDateString('en-GB', { weekday: 'short' }),
-        date: d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }),
+        date: d.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }),
       };
     }),
   );
@@ -16,89 +21,68 @@
 </script>
 
 <div class="week" aria-label="Drinks per day" role="group">
-  {#each week as w}
+  {#each week as w (w.key)}
     <button
-      aria-label="{w.date}: {w.count} drinks"
       type="button"
-      onclick={(e) => e.currentTarget.focus()}
+      aria-label="{w.date}, {w.count} {w.count === 1 ? 'drink' : 'drinks'}"
+      aria-pressed={value === w.key}
+      onclick={() => (value = value === w.key ? '' : w.key)}
     >
-      <span class="track"><span class="bar" style:height="{(100 * w.count) / max}%"></span></span>
+      <span class="track">
+        {#if w.count}<b>{w.count}</b>{/if}
+        <span class="bar" style:height="{(76 * w.count) / max}px"></span>
+      </span>
       {w.label}
-      <span class="tip" aria-hidden="true">{w.date}: {w.count}</span>
     </button>
   {/each}
 </div>
-<details>
-  <summary>Daily counts</summary>
-  <table>
-    <tbody>
-      {#each week as w}<tr>
-          <th scope="row">{w.date}</th><td>{w.count} {w.count === 1 ? 'drink' : 'drinks'}</td>
-        </tr>{/each}
-    </tbody>
-  </table>
-</details>
 
 <style>
   .week {
     display: flex;
-    margin-top: 28px;
+    margin-top: 12px;
   }
   button {
-    display: grid;
-    grid-template-columns: 1fr;
-    justify-items: center;
     flex: 1;
-    padding: 0;
+    flex-direction: column;
     gap: 8px;
-    position: relative;
     font-size: 13px;
     color: var(--sub);
+    border-radius: 12px;
   }
   .track {
     display: flex;
-    height: 68px;
-    align-items: end;
+    flex-direction: column;
+    height: 104px;
+    align-items: center;
+    justify-content: end;
+    gap: 4px;
     width: 100%;
-    justify-content: center;
     border-bottom: 1px solid var(--line);
   }
+  b {
+    color: var(--ink);
+    font-size: 14px;
+    font-variant-numeric: tabular-nums;
+  }
   .bar {
-    width: min(46%, 24px);
+    width: min(52%, 26px);
     border-radius: 4px 4px 0 0;
     background: var(--chart);
   }
-  .tip {
-    position: absolute;
-    bottom: 100%;
-    background: var(--ink);
-    color: var(--paper);
-    border-radius: 6px;
-    padding: 4px 7px;
-    white-space: nowrap;
-    display: none;
+  button[aria-pressed='true'] {
+    color: var(--ink);
   }
-  button:is(:hover, :focus) .tip {
-    display: block;
-  }
-  button:is(:hover, :focus) .bar {
+  button[aria-pressed='true'] .bar {
     background: var(--ink);
   }
-  details {
-    margin-top: 10px;
-    color: var(--sub);
-    font-size: 13px;
-  }
-  summary {
-    cursor: pointer;
-  }
-  table {
-    width: 100%;
-    text-align: left;
-    margin-top: 8px;
-  }
-  td {
-    text-align: right;
+  @media (hover: hover) {
+    button:hover {
+      color: var(--ink);
+    }
+    button:hover .bar {
+      filter: brightness(1.12);
+    }
   }
   @media (forced-colors: active) {
     .bar {

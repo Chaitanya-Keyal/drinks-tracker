@@ -18,6 +18,7 @@
   let entry = $state(untrack(() => ({ ...initial })));
   let usual = $state(false);
   const sizes = $derived(drinks.filter((d) => d.name === initial.drink.name));
+  const changed = $derived(entry.price !== (prices[entry.drink.id] ?? entry.drink.price));
   function change(d: Drink) {
     entry.drink = d;
     entry.price = d.id === initial.drink.id ? initial.price : (prices[d.id] ?? d.price);
@@ -27,14 +28,24 @@
 <form
   onsubmit={(e) => {
     e.preventDefault();
-    save($state.snapshot(entry), usual);
+    save($state.snapshot(entry), usual && changed);
   }}
 >
-  <div class="row">
-    <Pack drink={entry.drink} />
-    <div>
+  <div class="row hero">
+    <div class="stand"><Pack drink={entry.drink} /></div>
+    <div class="grow">
       <h2>{entry.drink.name}</h2>
-      <small>{entry.drink.brand} · {entry.drink.ml} ml</small>
+      <small>{entry.drink.brand} · {number(entry.drink.ml * entry.fraction)} ml</small>
+      <dl aria-live="polite">
+        <div>
+          <dt>Caffeine</dt>
+          <dd>{number(entry.drink.caffeine * entry.fraction)} mg</dd>
+        </div>
+        <div>
+          <dt>Sugar</dt>
+          <dd>{number(entry.drink.sugar * entry.fraction)} g</dd>
+        </div>
+      </dl>
     </div>
   </div>
   {#if sizes.length > 1}
@@ -49,7 +60,7 @@
         </button>{/each}
     </div>
   {/if}
-  <div class="segmented" role="group" aria-label="Amount">
+  <div class="segmented amounts" role="group" aria-label="Amount">
     {#each [0.25, 0.5, 0.75, 1] as amount, i}
       <button
         type="button"
@@ -73,7 +84,11 @@
       />
     </label>
   </div>
-  <label class="row"><input type="checkbox" bind:checked={usual} />Use this price next time</label>
+  {#if changed}
+    <label class="row">
+      <input type="checkbox" bind:checked={usual} />Use this price next time
+    </label>
+  {/if}
   <div class="row">
     <div class="when">Date<Calendar label="Drink date" bind:value={entry.date} /></div>
     <label>
@@ -87,11 +102,6 @@
       />
     </label>
   </div>
-  <p>
-    {number(entry.drink.caffeine * entry.fraction)} mg caffeine · {number(
-      entry.drink.sugar * entry.fraction,
-    )} g sugar
-  </p>
   <div class="row">
     {#if remove}<button type="button" class="icon" aria-label="Delete entry" onclick={remove}>
         <Trash2 size={20} />
@@ -101,7 +111,44 @@
 </form>
 
 <style>
+  .hero {
+    --size: 84px;
+    gap: 18px;
+  }
+  .stand {
+    display: grid;
+    place-items: end center;
+    flex: none;
+    width: 104px;
+    height: 150px;
+    padding-bottom: 10px;
+    border-radius: 18px;
+    background:
+      linear-gradient(transparent 82%, #54666e2b 91%, #9fb6bb66 94%, #f7ffff80 95%),
+      radial-gradient(ellipse at 50% 0, #fff 8%, #e8f1f0 72%, #becdcd 115%);
+  }
+  dl {
+    display: flex;
+    gap: 22px;
+    margin: 14px 0 0;
+  }
+  dt {
+    color: var(--sub);
+    font-size: 13px;
+    font-weight: 500;
+  }
+  dd {
+    margin: 1px 0 0;
+    font-size: 20px;
+    font-weight: 750;
+    letter-spacing: -0.03em;
+    font-variant-numeric: tabular-nums;
+  }
+  .amounts button:not(:last-child) {
+    font-size: 21px;
+  }
   .when {
+    flex: 1;
     display: grid;
     gap: 6px;
     font-size: 14px;
@@ -110,10 +157,15 @@
   form {
     display: grid;
     gap: 17px;
-    --size: 85px;
   }
-  p {
-    margin: 0;
+  .when :global(.filter) {
+    width: 100%;
+    justify-content: start;
+    min-height: 46px;
+    border-radius: 12px;
+    padding: 0 12px;
+    font-size: 16px;
+    font-weight: 500;
   }
   .choice,
   label {

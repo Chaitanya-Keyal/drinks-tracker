@@ -212,9 +212,6 @@
     font-size: 14px;
   }
   @container (max-width:480px) {
-    .name {
-      min-height: 2.32em;
-    }
     .shelf small {
       margin-top: 2px;
     }

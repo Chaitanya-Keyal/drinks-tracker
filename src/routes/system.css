@@ -223,8 +223,10 @@ main {
   text-align: left;
   font-size: 16px;
   letter-spacing: -0.02em;
-  min-height: 80px;
-  padding-block: 12px;
+  min-height: 78px;
+  padding-block: 4px;
+  /* Leaves room for the tallest bottle, so every row is the same height. */
+  --size: 45px;
 }
 .item + .item {
   border-top: 1px solid var(--line);
@@ -251,7 +253,7 @@ footer.heading {
   border-top: 1px solid var(--line);
   padding-top: 12px;
   margin: 0;
-  gap: 4px;
+  gap: 4px 20px;
 }
 .tokens {
   flex-wrap: wrap;
@@ -282,9 +284,66 @@ select {
   max-width: 100%;
 }
 input[type='checkbox'] {
-  width: 20px;
-  height: 20px;
+  appearance: none;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
   margin: 0;
+  border: 1.5px solid var(--sub);
+  border-radius: 8px;
+  background: var(--paper);
+  cursor: pointer;
+}
+input[type='checkbox']:checked {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+input[type='checkbox']:checked::after {
+  content: '';
+  width: 6px;
+  height: 11px;
+  margin-top: -3px;
+  border: solid var(--paper);
+  border-width: 0 2.5px 2.5px 0;
+  rotate: 45deg;
+}
+dialog input[type='range'] {
+  --track: linear-gradient(90deg, var(--mint) var(--fill, 50%), var(--line) var(--fill, 50%));
+  appearance: none;
+  border: none;
+  padding: 0;
+  background: none;
+  cursor: pointer;
+}
+dialog input[type='range']::-webkit-slider-runnable-track {
+  height: 8px;
+  border-radius: 8px;
+  background: var(--track);
+}
+dialog input[type='range']::-moz-range-track {
+  height: 8px;
+  border-radius: 8px;
+  background: var(--track);
+}
+dialog input[type='range']::-webkit-slider-thumb {
+  appearance: none;
+  width: 26px;
+  height: 26px;
+  margin-top: -9px;
+  border: 4px solid var(--paper);
+  border-radius: 50%;
+  background: var(--mint);
+  box-shadow: 0 1px 5px #0005;
+}
+dialog input[type='range']::-moz-range-thumb {
+  width: 18px;
+  height: 18px;
+  border: 4px solid var(--paper);
+  border-radius: 50%;
+  background: var(--mint);
+  box-shadow: 0 1px 5px #0005;
 }
 
 dialog {
@@ -299,7 +358,7 @@ dialog {
   overscroll-behavior: contain;
 }
 dialog::backdrop {
-  background: #0c182c69;
+  background: #11141480;
   overflow: hidden;
   overscroll-behavior: contain;
 }
@@ -318,10 +377,16 @@ dialog .heading {
   z-index: 2;
 }
 dialog .done {
+  --pad: calc(24px + var(--safe));
   position: sticky;
-  bottom: 0;
+  bottom: calc(-1 * var(--pad));
+  margin: 0 0 calc(-1 * var(--pad));
+  padding: 12px 0 var(--pad);
+  background: var(--paper);
+  border-top: 1px solid var(--line);
+}
+.done .primary {
   width: 100%;
-  box-shadow: 0 10px 0 14px var(--paper);
 }
 @keyframes enter {
   from {
@@ -364,7 +429,10 @@ dialog .done {
   nav button:not([aria-current]):hover {
     background: var(--cold);
   }
-  .item:hover,
+  .item:hover {
+    color: var(--accent);
+  }
+  a.item:hover,
   .link:hover {
     color: var(--accent);
     text-decoration: underline;
@@ -464,7 +532,7 @@ dialog .done {
   }
   .item {
     gap: 10px;
-    min-height: 72px;
+    min-height: 76px;
   }
   dialog {
     margin: auto 0 0;
@@ -477,6 +545,11 @@ dialog .done {
   }
   footer.heading {
     justify-content: center;
+    padding-bottom: 8px;
+  }
+  footer .grow {
+    flex-basis: 100%;
+    text-align: center;
   }
 }
 @media (max-width: 380px) {
@@ -560,9 +633,6 @@ dialog .done {
 .history .heading h2 {
   font-size: 18px;
   margin: 0;
-}
-.history .item {
-  --size: 56px;
 }
 @media (max-width: 850px) {
   .timeline {

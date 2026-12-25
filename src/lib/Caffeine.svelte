@@ -42,12 +42,14 @@
   </p>
   <label>
     Assumed half-life: {halfLife} hours<input
+      style:--fill="{((halfLife - 2) / 6) * 100}%"
       type="range"
       min="2"
       max="8"
       step="0.5"
       bind:value={halfLife}
     />
+    <span class="ends"><span>2 hours, fast</span><span>8 hours, slow</span></span>
   </label>
   <p>
     Intake is the amount you drank in the last 24 hours. Neither number measures your personal
@@ -84,6 +86,14 @@
     gap: 10px;
     align-items: baseline;
     margin-top: 5px;
+  }
+  .ends {
+    display: flex;
+    justify-content: space-between;
+    margin-top: -8px;
+    color: var(--sub);
+    font-size: 13px;
+    font-weight: 500;
   }
   .foot {
     display: flex;
