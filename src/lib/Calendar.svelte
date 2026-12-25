@@ -10,6 +10,7 @@
     clear = false,
   }: { value: string; label?: string; min?: string; max?: string; clear?: boolean } = $props();
   let dialog: HTMLDialogElement;
+  let native: HTMLInputElement;
   let month = $state(new Date());
   const jump = (n: number) => new Date(month.getFullYear(), month.getMonth() + n, 1, 12);
   const first = $derived(jump(0));
@@ -19,23 +20,44 @@
       (_, i) => day(i, first),
     ),
   );
+  // Phones have a good date picker of their own; desktop browsers get the calendar below.
+  function open() {
+    if (matchMedia('(pointer: coarse)').matches) {
+      try {
+        native.showPicker();
+        return;
+      } catch {
+        // Not supported here, so fall through to the calendar.
+      }
+    }
+    month = new Date((value || max) + 'T12:00');
+    dialog.showModal();
+  }
   function choose(s: string) {
     value = s;
     dialog.close();
   }
 </script>
 
-<button
-  type="button"
-  class="filter"
-  aria-label="{label}: {value || 'All dates'}"
-  onclick={() => {
-    month = new Date((value || max) + 'T12:00');
-    dialog.showModal();
-  }}
->
-  <CalendarDays size={17} />{value ? shortDate(value) + ' ' + value.slice(0, 4) : 'All dates'}
-</button>
+<span class="field">
+  <button type="button" class="filter" aria-label="{label}: {value || 'All dates'}" onclick={open}>
+    <CalendarDays size={17} />{value ? shortDate(value) + ' ' + value.slice(0, 4) : 'All dates'}
+  </button>
+  <input
+    bind:this={native}
+    type="date"
+    tabindex="-1"
+    aria-hidden="true"
+    {value}
+    {min}
+    {max}
+    onchange={(e) => {
+      const next = e.currentTarget.value;
+      if (next ? next >= min && next <= max : clear) value = next;
+      else e.currentTarget.value = value;
+    }}
+  />
+</span>
 <dialog bind:this={dialog} closedby="any" aria-label={label}>
   <div class="heading">
     <h2>{label}</h2>
@@ -92,6 +114,18 @@
 </dialog>
 
 <style>
+  .field {
+    display: grid;
+    position: relative;
+  }
+  .field input {
+    position: absolute;
+    inset: 0;
+    height: 100%;
+    min-height: 0;
+    opacity: 0;
+    pointer-events: none;
+  }
   dialog {
     width: min(100%, 396px);
     margin-inline: auto;
