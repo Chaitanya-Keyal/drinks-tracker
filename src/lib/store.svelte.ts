@@ -1,6 +1,6 @@
 import { openDB, type DBSchema, type IDBPDatabase } from 'idb';
 import { demoEntries } from './demo';
-import { drinks as catalogue, type Drink, type Entry } from './drinks';
+import { drinks as catalogue, flavour, type Drink, type Entry } from './drinks';
 import type { Change, Data, Habits, Kind, Pull, User } from './records';
 
 type Row = Change & { unsent?: boolean };
@@ -82,6 +82,13 @@ class Store {
   }
   put<K extends Kind>(kind: K, id: string, data: Data[K] | null) {
     return this.change([{ kind, id, data } as Edit]);
+  }
+
+  /** Every size of a flavour shares one rating. */
+  rate(drink: Drink, stars: number | null) {
+    const same = [drink, ...this.drinks].filter((d) => flavour(d) === flavour(drink));
+    const ids = [...new Set(same.map((d) => d.id))];
+    return this.change(ids.map((id) => ({ kind: 'rating', id, data: stars })));
   }
 
   // In order, so an older version can't land on top of a newer one.

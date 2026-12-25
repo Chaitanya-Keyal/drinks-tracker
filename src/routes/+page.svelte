@@ -17,7 +17,7 @@
     Check,
     ArrowLeft,
   } from '@lucide/svelte';
-  import { drinks, day, number, totals, type Entry, type Drink } from '#lib/drinks.ts';
+  import { day, number, totals, type Entry, type Drink } from '#lib/drinks.ts';
   import { newId, store } from '#lib/store.svelte.ts';
   import Account from '#lib/Account.svelte';
   import DrinkForm from '#lib/DrinkForm.svelte';
@@ -31,7 +31,10 @@
   import Caffeine from '#lib/Caffeine.svelte';
   import Calendar from '#lib/Calendar.svelte';
   import Privacy from '#lib/Privacy.svelte';
+  import Photo from '#lib/Photo.svelte';
   import Picker from '#lib/Picker.svelte';
+  import DrinkInfo from '#lib/DrinkInfo.svelte';
+  import Recap from '#lib/Recap.svelte';
   import EntryForm from '#lib/EntryForm.svelte';
 
   const pages = [
@@ -39,7 +42,7 @@
     { name: 'History', icon: History },
     { name: 'Stats', icon: ChartNoAxesColumn },
   ];
-  const others = ['Account', 'Privacy and credits', 'Design system'];
+  const others = ['Recap', 'Account', 'Privacy and credits', 'Design system'];
   // The page is in the address, so the phone's back button works.
   const slug = (name: string) => name.toLowerCase().replaceAll(' ', '-');
   const page = $derived.by(() => {
@@ -53,6 +56,9 @@
   let historyDate = $state('');
   let active = $state.raw<Entry>();
   let editing = $state.raw<Partial<Drink>>({});
+  let editingCode: string | undefined;
+  let photo = $state.raw<File>();
+  let camera: HTMLInputElement;
   let dialog: HTMLDialogElement;
   let sheet = $state('');
   let toast: HTMLElement;
@@ -140,6 +146,11 @@
     active = existing ?? draft(d);
     open(existing ? 'Edit entry' : 'Log drink');
   }
+  let shown = $state.raw<Drink>();
+  function info(d: Drink) {
+    shown = d;
+    open('Drink details');
+  }
   type Edits = Parameters<typeof store.change>[0];
   function update(edits: Edits, message: string) {
     const back = store.change(edits);
@@ -164,15 +175,18 @@
     if (usual) edits.push({ kind: 'price', id: next.drink.id, data: next.price });
     update(edits, sheet === 'Edit entry' ? 'Entry updated' : `${next.drink.name} logged`);
   }
-  function create(initial: Partial<Drink>) {
+  function create(initial: Partial<Drink>, barcode?: string) {
     editing = initial;
+    editingCode = barcode;
     open(initial.id ? 'Edit drink' : 'New drink');
   }
   // A new drink goes straight on to being logged, which is why it was added.
   function saveDrink(drink: Omit<Drink, 'id'>) {
     const saved = { ...drink, id: editing.id ?? newId() };
     if (editing.id) return update([{ kind: 'drink', id: saved.id, data: saved }], 'Drink updated');
-    store.put('drink', saved.id, saved);
+    const edits: Edits = [{ kind: 'drink', id: saved.id, data: saved }];
+    if (editingCode) edits.push({ kind: 'barcode', id: editingCode, data: saved.id });
+    store.change(edits);
     details(saved);
   }
   const favourite = (list: Drink[]) =>
@@ -230,7 +244,9 @@
     </div>
     {#if ready}<nav aria-label="Main">
         {#each pages as p}<button
-            aria-current={page === p.name ? 'page' : undefined}
+            aria-current={page === p.name || (page === 'Recap' && p.name === 'Stats')
+              ? 'page'
+              : undefined}
             onclick={() => navigate(p.name)}
           >
             <p.icon size={19} />{p.name}
@@ -327,7 +343,17 @@
         </section>
       </div>
     {:else if page === 'Stats'}
-      <Stats {entries} drinks={store.drinks} {today} limit={store.habits.limit} />
+      <Stats
+        {entries}
+        drinks={store.drinks}
+        {today}
+        limit={store.habits.limit}
+        ratings={store.ratings}
+        show={info}
+        recap={() => navigate('Recap')}
+      />
+    {:else if page === 'Recap'}
+      <Recap {entries} {today} ratings={store.ratings} />
     {:else if page === 'Privacy and credits'}
       <Privacy />
     {:else if page === 'Account' && store.mode === 'in'}
@@ -359,7 +385,7 @@
           <div class="row">
             <button class="primary" onclick={() => open('Add drink')}>Add drink</button><button
               class="link"
-              onclick={() => open('Photo')}
+              onclick={() => camera.click()}
             >
               Photo
             </button>
@@ -382,11 +408,26 @@
     </footer>
   {/if}
 </main>
+<input
+  bind:this={camera}
+  type="file"
+  accept="image/*"
+  capture="environment"
+  hidden
+  onchange={(e) => {
+    photo = e.currentTarget.files?.[0];
+    e.currentTarget.value = '';
+    if (photo) open('Photo');
+  }}
+/>
 <dialog
   bind:this={dialog}
   aria-labelledby="sheet-title"
   closedby="any"
-  onclose={() => (sheet = '')}
+  onclose={() => {
+    sheet = '';
+    photo = undefined;
+  }}
 >
   <div class="heading">
     <h1 id="sheet-title">{sheet}</h1>
@@ -400,20 +441,21 @@
       recent={entries.map((e) => e.drink)}
       managing={sheet === 'Edit favourites'}
       pick={sheet === 'Edit favourites' ? toggle : (d) => details(d)}
-      scan={() => open('Photo')}
+      scan={() => camera.click()}
       create={(name) => create(name ? { name } : {})}
     />
     {#if sheet === 'Edit favourites'}<div class="done">
         <button class="primary" onclick={() => dialog.close()}>Done</button>
       </div>{/if}
   {:else if sheet === 'Photo'}
-    <p>Example only. The camera isn’t connected yet.</p>
-    {#each [drinks[0], drinks[8], drinks[4]] as d}<button
-        class="row item"
-        onclick={() => details(d)}
-      >
-        <Pack drink={d} /><span>{d.name}<small>{d.ml} ml · {d.caffeine} mg caffeine</small></span>
-      </button>{/each}
+    <Photo
+      file={photo}
+      pick={(d, code) => {
+        if (code) store.put('barcode', code, d.id);
+        details(d);
+      }}
+      {create}
+    />
     <button class="link" onclick={() => open('Add drink')}>
       <ArrowLeft size={16} />Back to search
     </button>
@@ -425,9 +467,16 @@
         ? () => update([{ kind: 'drink', id: editing.id!, data: null }], 'Drink deleted')
         : undefined}
     />
+  {:else if sheet === 'Drink details' && shown}
+    <DrinkInfo
+      drink={shown}
+      log={() => details(shown!)}
+      edit={store.own.some((o) => o.id === shown!.id) ? () => create(shown!) : undefined}
+    />
   {:else if active && sheet}
     <EntryForm
       initial={active}
+      {info}
       {save}
       editDrink={(d) => create(store.own.find((o) => o.id === d.id) ?? d)}
       remove={sheet === 'Edit entry'

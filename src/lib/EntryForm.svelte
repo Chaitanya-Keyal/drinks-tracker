@@ -1,6 +1,6 @@
 <script lang="ts">
   import { untrack } from 'svelte';
-  import { Pencil, Trash2 } from '@lucide/svelte';
+  import { Info, Pencil, Trash2 } from '@lucide/svelte';
   import Calendar from './Calendar.svelte';
   import Clock from './Clock.svelte';
   import Pack from './Pack.svelte';
@@ -12,11 +12,13 @@
     save,
     remove,
     editDrink,
+    info,
   }: {
     initial: Entry;
     save: (e: Entry, usual: boolean) => void;
     remove?: () => void;
     editDrink?: (d: Drink) => void;
+    info: (d: Drink) => void;
   } = $props();
   let entry = $state(untrack(() => ({ ...initial })));
   let usual = $state(false);
@@ -52,10 +54,7 @@
           <dd>{number(entry.drink.sugar * entry.fraction)} g</dd>
         </div>
       </dl>
-      <Stars
-        value={store.ratings[entry.drink.id]}
-        rate={(n) => store.put('rating', entry.drink.id, n)}
-      />
+      <Stars value={store.ratings[entry.drink.id]} rate={(n) => store.rate(entry.drink, n)} />
     </div>
   </div>
   {#if sizes.length > 1}
@@ -114,6 +113,9 @@
       >
         <Pencil size={20} />
       </button>{/if}
+    <button type="button" class="icon" aria-label="Drink details" onclick={() => info(entry.drink)}>
+      <Info size={20} />
+    </button>
     {#if remove}<button type="button" class="icon" aria-label="Delete entry" onclick={remove}>
         <Trash2 size={20} />
       </button>{/if}

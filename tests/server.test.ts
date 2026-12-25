@@ -1,4 +1,4 @@
-import './fake-google';
+import './fake-services';
 import { beforeEach, expect, test } from 'bun:test';
 import type { Database } from 'bun:sqlite';
 import { drinks } from '../src/lib/drinks';

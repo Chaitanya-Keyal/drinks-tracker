@@ -11,9 +11,13 @@
     Wallet,
     Zap,
     Box,
+    ChevronRight,
   } from '@lucide/svelte';
-  import { day, totals, type Drink, type Entry } from './drinks';
+  import { day, kindOf, number, totals, type Drink, type Entry } from './drinks';
   import { dayLevel, format, span, metrics, series, type Metric } from './insights';
+  import { byHour, rhythm } from './patterns';
+  import { periodName } from './recap';
+  import Flavours from './Flavours.svelte';
   import Pack from './Pack.svelte';
   import Trend from './Trend.svelte';
   import Calendar from './Calendar.svelte';
@@ -22,7 +26,18 @@
     today,
     limit,
     drinks: list,
-  }: { entries: Entry[]; today: Date; limit: number; drinks: Drink[] } = $props();
+    ratings,
+    show,
+    recap,
+  }: {
+    entries: Entry[];
+    today: Date;
+    limit: number;
+    drinks: Drink[];
+    ratings: Record<string, number>;
+    show: (d: Drink) => void;
+    recap: () => void;
+  } = $props();
   // Includes drinks that were logged and later deleted from the list.
   const drinks = $derived([
     ...new Map([...entries.map((e) => e.drink), ...list].map((d) => [d.id, d])).values(),
@@ -42,6 +57,7 @@
   const presets = [1, 7, 30, 90, 365, all];
   const names: Record<number, string> = { 1: 'Today', 365: '1Y', [all]: 'All' };
   const basis = { count: 'count', caffeine: 'caffeine', sugar: 'sugar', price: 'spend' };
+  const kinds = $derived([...new Set(list.map((d) => kindOf(d) ?? 'Other'))]);
   const brands = $derived([...new Set(list.map((d) => d.brand))]);
   const until = $derived(range ? day(0, today) : end);
   const since = $derived(
@@ -57,7 +73,7 @@
       (e) =>
         e.date >= since &&
         e.date <= until &&
-        (!choice || choice === e.drink.brand || choice === e.drink.id),
+        (!choice || [e.drink.id, e.drink.brand, kindOf(e.drink) ?? 'Other'].includes(choice)),
     ),
   );
   const sums = $derived(totals(filtered));
@@ -74,6 +90,7 @@
       .map((group) => ({ d: group[0].drink, ...totals(group) }))
       .sort((a, b) => b[metric] - a[metric] || b.count - a.count),
   );
+  const usual = $derived(rhythm(filtered, until));
   const options = $derived(
     drinks.filter((d) =>
       `${d.brand} ${d.name} ${d.ml} ml`.toLowerCase().includes(search.toLowerCase().trim()),
@@ -135,6 +152,9 @@
         </div>{/if}
     </div>
   </div>
+  <button class="recap row" onclick={recap}>
+    <span class="grow">{periodName(day(0, today).slice(0, 7))} recap</span><ChevronRight />
+  </button>
   <div class="split">
     <section class="panel trend">
       <div class="overview">
@@ -206,6 +226,37 @@
       {#if choice}<button class="link" onclick={() => (choice = '')}>Show all drinks</button>{/if}
     </section>
   </div>
+  <div class="split">
+    <section class="panel">
+      <Flavours {entries} drinks={list} {ratings} {show} />
+    </section>
+    <section class="panel">
+      <div class="heading"><h2>Time of day</h2></div>
+      {#key since + until + choice}<Trend
+          points={byHour(filtered)}
+          metric="count"
+          limit={0}
+          title="Drinks by time of day"
+        />{/key}
+      {#if usual}<dl>
+          <div>
+            <dt>Days with one</dt>
+            <dd>{usual.days} of {usual.of}</dd>
+          </div>
+          <div>
+            <dt>Usually every</dt>
+            <dd>
+              {#if usual.every}{number(Number(usual.every.toFixed(1)))}
+                {usual.every === 1 ? 'day' : 'days'}{:else}–{/if}
+            </dd>
+          </div>
+          <div>
+            <dt>Longest break</dt>
+            <dd>{usual.longest} {usual.longest === 1 ? 'day' : 'days'}</dd>
+          </div>
+        </dl>{/if}
+    </section>
+  </div>
   {#if filtered.length}
     <section class="panel">
       <div class="heading">
@@ -247,7 +298,7 @@
     />
   </label>
   <div class="brands">
-    {#each ['', ...brands] as b}<button
+    {#each ['', ...kinds, ...brands] as b}<button
         class="filter"
         aria-pressed={choice === b}
         onclick={() => pick(b)}
@@ -285,6 +336,34 @@
     margin-bottom: 12px;
     min-height: 140px;
     isolation: isolate;
+  }
+  .recap {
+    background: var(--paper);
+    color: var(--accent);
+    border: 1px solid var(--line);
+    border-radius: 18px;
+    padding: 0 18px;
+    min-height: 54px;
+    font-size: 17px;
+    letter-spacing: -0.03em;
+    text-align: left;
+  }
+  dl {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+    margin: 18px 0 0;
+  }
+  dt {
+    color: var(--sub);
+    font-size: 13px;
+    font-weight: 500;
+  }
+  dd {
+    margin: 1px 0 0;
+    font-size: 18px;
+    font-weight: 750;
+    letter-spacing: -0.03em;
   }
   .podium {
     position: relative;

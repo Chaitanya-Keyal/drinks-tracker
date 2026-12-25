@@ -25,7 +25,11 @@ export function readConfig(env: Env) {
     open: get('OPEN_SIGN_UP') === 'true',
     ipHeader: get('ADDRESS_HEADER'),
     vision: get('VISION_URL')
-      ? { url: need('VISION_URL'), key: get('VISION_KEY'), model: need('VISION_MODEL') }
+      ? {
+          url: need('VISION_URL'),
+          key: get('VISION_KEY'),
+          models: need('VISION_MODEL').split(/[\s,]+/),
+        }
       : undefined,
     photoLimit: Number(get('PHOTO_LIMIT') || 40),
   };

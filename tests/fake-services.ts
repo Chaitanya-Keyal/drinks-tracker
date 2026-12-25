@@ -5,6 +5,19 @@ const part = (value: object) => Buffer.from(JSON.stringify(value)).toString('bas
 globalThis.fetch = Object.assign(
   async (input: string | URL | Request, init?: RequestInit) => {
     const url = String(input instanceof Request ? input.url : input);
+    if (url === 'https://vision.test/v1/chat/completions') {
+      const { model, messages } = JSON.parse(String(init!.body));
+      if (model === 'broken') return new Response('account secret-123', { status: 500 });
+      const [image, text] = messages[0].content;
+      if (!image.image_url.url.startsWith('data:image/')) throw new Error('No photo');
+      const reply = text.text.includes('Read the label')
+        ? { ml: 250, per: 100, caffeine: 32, sugar: 11, sodium: 40, kind: 'Energy', pack: 'can' }
+        : model === 'unlisted'
+          ? { matches: ['made-up'], brand: 'Red Bull', name: 'Energy Drink' }
+          : { matches: ['peach', 'berry'], brand: 'Monster', name: 'Ultra Peachy Keen' };
+      const content = 'Here you go:\n```json\n' + JSON.stringify(reply) + '\n```';
+      return Response.json({ choices: [{ message: { content } }] });
+    }
     if (!url.startsWith('https://oauth2.googleapis.com/token')) return real(input, init);
     const body = String(init?.body ?? (input instanceof Request ? await input.text() : ''));
     const email = new URLSearchParams(body).get('code')!;

@@ -1,5 +1,5 @@
 import { Database } from 'bun:sqlite';
-import { kinds, type Change } from '../records';
+import { kinds, type Change, type Drink } from '../records';
 
 export function openDatabase(path: string) {
   const db = new Database(path, { create: true, strict: true });
@@ -69,6 +69,14 @@ export function sync(db: Database, user: string, since: number, changes: Change[
     };
   })();
 }
+
+export const ownDrinks = (db: Database, user: string) =>
+  db
+    .query<{ data: string }, [string]>(
+      "SELECT data FROM records WHERE user = ? AND kind = 'drink' AND data IS NOT NULL ORDER BY seq DESC LIMIT 300",
+    )
+    .all(user)
+    .map((r) => JSON.parse(r.data) as Drink);
 
 /** Counts a photo against today's limit. False when there are none left. */
 export function usePhoto(db: Database, user: string, limit: number, day: string) {

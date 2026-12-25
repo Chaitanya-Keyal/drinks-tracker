@@ -5,9 +5,10 @@ import { self } from '$app/service-worker';
 // Keeps the whole app on the phone, so it opens and logs without a connection.
 const cache = `pulltab-${version}`;
 const files = new Set(
-  [...immutable, ...assets, ...prerendered].map(
-    ({ path }) => new URL(path, self.registration.scope).pathname,
-  ),
+  [...immutable, ...assets, ...prerendered]
+    // Only for browsers without their own barcode reader. Too big to give everyone.
+    .filter(({ path }) => !path.endsWith('.wasm'))
+    .map(({ path }) => new URL(path, self.registration.scope).pathname),
 );
 files.add('/');
 
