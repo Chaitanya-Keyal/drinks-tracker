@@ -127,28 +127,11 @@
     />
     <span class="ends"><span>2 hours, fast</span><span>8 hours, slow</span></span>
   </label>
-  <h3>What the colours mean</h3>
-  <ul>
-    <li><i style:background="var(--ok)"></i>Under 35 mg left at bedtime</li>
-    <li>
-      <i style:background="var(--warn)"></i>35 mg or more left, or half your daily limit active at
-      once
-    </li>
-    <li>
-      <i style:background="var(--high)"></i>100 mg or more left, or your whole daily limit active at
-      once
-    </li>
+  <ul aria-label="Caffeine left at bedtime">
+    <li><i style:background="var(--ok)"></i>Under 35 mg at bedtime</li>
+    <li><i style:background="var(--warn)"></i>35 mg or more</li>
+    <li><i style:background="var(--high)"></i>100 mg or more</li>
   </ul>
-  <p>
-    Most healthy adults are fine with up to 400 mg a day, or 200 mg in pregnancy, according to
-    <a href="https://efsa.europa.eu/en/efsajournal/pub/4102" rel="noreferrer" target="_blank">
-      EFSA
-    </a>. It also says 100 mg close to bedtime can affect sleep. The 35 mg level is our estimate
-    from the cut-off times in
-    <a href="https://pubmed.ncbi.nlm.nih.gov/36870101/" rel="noreferrer" target="_blank">
-      a 2023 review
-    </a>. People vary a lot, so treat this as a guide, not medical advice.
-  </p>
 </dialog>
 
 <style>
@@ -245,14 +228,10 @@
     font-size: 13px;
     font-weight: 500;
   }
-  h3 {
-    margin: 22px 0 8px;
-    font-size: 16px;
-  }
   ul {
     display: grid;
     gap: 8px;
-    margin: 0;
+    margin: 22px 0 0;
     padding: 0;
     list-style: none;
     font-size: 15px;
@@ -267,13 +246,5 @@
     height: 12px;
     margin-top: 5px;
     border-radius: 50%;
-  }
-  dialog p {
-    margin-bottom: 0;
-    font-size: 14px;
-  }
-  dialog a {
-    color: var(--accent);
-    font-weight: 600;
   }
 </style>

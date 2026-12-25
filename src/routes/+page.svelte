@@ -305,7 +305,7 @@
     </div>
   {/if}
   <footer class="heading">
-    <span class="grow">Preview with sample data. It resets on reload.</span>
+    <span class="grow">Sample data</span>
     <button class="link" onclick={() => navigate('Privacy and credits')}>
       Privacy and credits
     </button><button
@@ -339,7 +339,7 @@
         <button class="primary" onclick={() => dialog.close()}>Done</button>
       </div>{/if}
   {:else if sheet === 'Photo preview'}
-    <p>Example match only. Camera recognition isn’t connected in this preview.</p>
+    <p>Example only. The camera isn’t connected yet.</p>
     {#each [drinks[0], drinks[8], drinks[4]] as d}<button
         class="row item"
         onclick={() => details(d)}

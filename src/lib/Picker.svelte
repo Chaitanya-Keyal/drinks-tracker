@@ -27,7 +27,7 @@
   );
 </script>
 
-<div class="row">
+<div class="row top">
   <label class="search row">
     <Search size={20} /><input
       type="search"
@@ -40,13 +40,6 @@
       <Camera />
     </button>{/if}
 </div>
-<p>
-  {managing
-    ? 'Star a drink to keep it on your shelf.'
-    : query
-      ? 'Search results'
-      : 'Recent drinks first'}
-</p>
 {#each options as d}
   <button
     class="item row"
@@ -62,6 +55,9 @@
 {:else}<p>No matching drinks in this demo.</p>{/each}
 
 <style>
+  .top {
+    margin-bottom: 10px;
+  }
   .search {
     flex: 1;
     background: var(--wash);

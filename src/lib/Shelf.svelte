@@ -187,11 +187,10 @@
         </div>
       {/each}
     </div>
-    <p>Tap to log. Hold to edit, or drag to reorder.</p>
+    <p>Tap to log, hold to edit or move</p>
     <div class="sr" role="status">{moved}</div>
   {:else}
     <div class="panel empty">
-      <p>Keep the drinks you have most often here and log them with one tap.</p>
       <button class="primary" onclick={manage}>Choose favourites</button>
     </div>
   {/if}
@@ -343,9 +342,6 @@
     display: grid;
     justify-items: center;
     gap: 16px;
-  }
-  .empty p {
-    margin: 0;
   }
   .shelf button:is(:focus-visible, :active) .slot :global(.pack) {
     transform: translateY(-6px) rotate(-5deg);
