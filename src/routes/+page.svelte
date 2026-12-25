@@ -35,7 +35,7 @@
   ];
   let page = $state('Today');
   let dark = $state(false);
-  let habits = $state<Habits>({ halfLife: 5, bedtime: '23:30', limit: 400 });
+  let habits = $state<Habits>({ halfLife: 5, bedtime: '01:00', limit: 400 });
   let today = $state(new Date());
   let entries = $state.raw<Entry[]>([]);
   let favourites = $state.raw(drinks.slice(0, 7));
