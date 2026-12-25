@@ -1,6 +1,6 @@
 <script lang="ts">
   import { Zap, Box, Wallet, GlassWater } from '@lucide/svelte';
-  import { totals, number, type Entry } from './demo';
+  import { totals, number, type Entry } from './drinks';
   import { dayLevel } from './insights';
   let { entries, limit }: { entries: Entry[]; limit: number } = $props();
   const t = $derived(totals(entries));

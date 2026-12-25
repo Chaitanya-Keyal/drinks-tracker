@@ -1,4 +1,6 @@
-import { day, number, totals, type Entry } from './demo';
+import { day, number, totals, type Entry } from './drinks';
+import type { Habits } from './records';
+export type { Habits };
 export const metrics = { count: 'Drinks', caffeine: 'Caffeine', sugar: 'Sugar', price: 'Spent' };
 export type Metric = keyof typeof metrics;
 export const format = (v: number, m: Metric) =>
@@ -15,7 +17,6 @@ export function span(since: string, until: string) {
 }
 export type Level = 'ok' | 'warn' | 'high';
 export type Point = { x: number; value: number; label: string; level?: Level };
-export type Habits = { halfLife: number; bedtime: string; limit: number };
 export const HOUR = 3600000;
 export const clock = (date: number) => new Date(date).toTimeString().slice(0, 5);
 
@@ -31,7 +32,7 @@ export function bedtimeFor(at: number, bedtime: string) {
 }
 // Colours depend on what will be left at bedtime, so the same amount is fine in the morning
 // and not at night. EFSA: 100 mg near bedtime can affect sleep. Cut-off times in Gardiner et
-// al. 2023 leave about 35 mg at a five-HOUR half-life. Half the daily limit at once matches
+// al. 2023 leave about 35 mg at a five-hour half-life. Half the daily limit at once matches
 // EFSA's 200 mg single dose.
 export function caffeineLevel(mg: number, at: number, { halfLife, bedtime, limit }: Habits) {
   const wait = Math.max(0, bedtimeFor(at, bedtime) - at) / HOUR;

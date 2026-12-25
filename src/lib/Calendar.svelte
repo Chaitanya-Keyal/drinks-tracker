@@ -1,6 +1,6 @@
 <script lang="ts">
   import { CalendarDays, ChevronLeft, ChevronRight, X } from '@lucide/svelte';
-  import { day } from './demo';
+  import { day } from './drinks';
   import { shortDate } from './insights';
   let {
     value = $bindable(''),

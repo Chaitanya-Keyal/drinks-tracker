@@ -1,7 +1,7 @@
 <script lang="ts">
   import { Moon } from '@lucide/svelte';
   import { format, type Point, type Metric } from './insights';
-  import { number } from './demo';
+  import { number } from './drinks';
   const id = $props.id();
   let {
     points,

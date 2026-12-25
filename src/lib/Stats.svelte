@@ -12,12 +12,21 @@
     Zap,
     Box,
   } from '@lucide/svelte';
-  import { day, drinks, totals, type Entry } from './demo';
+  import { day, totals, type Drink, type Entry } from './drinks';
   import { dayLevel, format, span, metrics, series, type Metric } from './insights';
   import Pack from './Pack.svelte';
   import Trend from './Trend.svelte';
   import Calendar from './Calendar.svelte';
-  let { entries, today, limit }: { entries: Entry[]; today: Date; limit: number } = $props();
+  let {
+    entries,
+    today,
+    limit,
+    drinks: list,
+  }: { entries: Entry[]; today: Date; limit: number; drinks: Drink[] } = $props();
+  // Includes drinks that were logged and later deleted from the list.
+  const drinks = $derived([
+    ...new Map([...entries.map((e) => e.drink), ...list].map((d) => [d.id, d])).values(),
+  ]);
   let range = $state(30),
     choice = $state(''),
     start = $state(''),
@@ -33,7 +42,7 @@
   const presets = [1, 7, 30, 90, 365, all];
   const names: Record<number, string> = { 1: 'Today', 365: '1Y', [all]: 'All' };
   const basis = { count: 'count', caffeine: 'caffeine', sugar: 'sugar', price: 'spend' };
-  const brands = [...new Set(drinks.map((d) => d.brand))];
+  const brands = $derived([...new Set(list.map((d) => d.brand))]);
   const until = $derived(range ? day(0, today) : end);
   const since = $derived(
     range === all
@@ -61,9 +70,8 @@
     ),
   );
   const ranks = $derived(
-    drinks
-      .map((d) => ({ d, ...totals(filtered.filter((e) => e.drink.id === d.id)) }))
-      .filter((row) => row.count)
+    [...Map.groupBy(filtered, (e) => e.drink.id).values()]
+      .map((group) => ({ d: group[0].drink, ...totals(group) }))
       .sort((a, b) => b[metric] - a[metric] || b.count - a.count),
   );
   const options = $derived(
@@ -247,7 +255,7 @@
         {b || 'All drinks'}
       </button>{/each}
   </div>
-  {#each options as d}<button class="item row" onclick={() => pick(d.id)}>
+  {#each options as d (d.id)}<button class="item row" onclick={() => pick(d.id)}>
       <Pack drink={d} /><span class="grow">
         {d.name}<small>{d.brand} · {d.ml} ml</small>
       </span>{#if choice === d.id}<Check />{/if}

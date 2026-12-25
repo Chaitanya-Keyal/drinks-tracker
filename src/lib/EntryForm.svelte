@@ -1,24 +1,29 @@
 <script lang="ts">
   import { untrack } from 'svelte';
-  import { Trash2 } from '@lucide/svelte';
+  import { Pencil, Trash2 } from '@lucide/svelte';
   import Calendar from './Calendar.svelte';
   import Clock from './Clock.svelte';
   import Pack from './Pack.svelte';
-  import { drinks, number, type Entry, type Drink } from './demo';
+  import Stars from './Stars.svelte';
+  import { store } from './store.svelte';
+  import { number, type Entry, type Drink } from './drinks';
   let {
     initial,
     save,
     remove,
-    prices,
+    editDrink,
   }: {
     initial: Entry;
     save: (e: Entry, usual: boolean) => void;
     remove?: () => void;
-    prices: Record<string, number>;
+    editDrink?: (d: Drink) => void;
   } = $props();
   let entry = $state(untrack(() => ({ ...initial })));
   let usual = $state(false);
-  const sizes = $derived(drinks.filter((d) => d.name === initial.drink.name));
+  const prices = $derived(store.prices);
+  const sizes = $derived(
+    store.drinks.filter((d) => d.name === initial.drink.name && d.brand === initial.drink.brand),
+  );
   const changed = $derived(entry.price !== (prices[entry.drink.id] ?? entry.drink.price));
   function change(d: Drink) {
     entry.drink = d;
@@ -47,6 +52,10 @@
           <dd>{number(entry.drink.sugar * entry.fraction)} g</dd>
         </div>
       </dl>
+      <Stars
+        value={store.ratings[entry.drink.id]}
+        rate={(n) => store.put('rating', entry.drink.id, n)}
+      />
     </div>
   </div>
   {#if sizes.length > 1}
@@ -57,7 +66,7 @@
           aria-pressed={entry.drink.id === d.id}
           onclick={() => change(d)}
         >
-          {d.ml} ml · {d.ml === 350 ? 'India' : 'Import'}
+          {d.ml} ml{d.origin ? ` · ${d.origin}` : ''}
         </button>{/each}
     </div>
   {/if}
@@ -97,6 +106,14 @@
     </label>
   </div>
   <div class="row">
+    {#if editDrink && store.own.some((d) => d.id === entry.drink.id)}<button
+        type="button"
+        class="icon"
+        aria-label="Edit drink"
+        onclick={() => editDrink(entry.drink)}
+      >
+        <Pencil size={20} />
+      </button>{/if}
     {#if remove}<button type="button" class="icon" aria-label="Delete entry" onclick={remove}>
         <Trash2 size={20} />
       </button>{/if}
@@ -124,7 +141,7 @@
   dl {
     display: flex;
     gap: 22px;
-    margin: 14px 0 0;
+    margin: 10px 0 4px;
   }
   dt {
     color: var(--sub);

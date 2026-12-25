@@ -1,10 +1,18 @@
 <section class="panel">
   <h2>Your data</h2>
   <p>
-    This is a preview with sample drinks. Anything you log stays in this tab and is gone when you
-    reload. There’s no account, no cookies, no analytics and no ads.
+    Signing in with Google gives Pulltab your name and email address, and nothing else from your
+    Google account. The drinks, prices, ratings and settings you add are kept on Pulltab’s server
+    and on your own devices. Only you can see them.
   </p>
-  <p>When sign-in and saving arrive, this page will say what’s stored before you use them.</p>
+  <p>
+    A photo you take to find a drink is sent to an image recognition service and isn’t kept by
+    Pulltab. There’s one cookie, to keep you signed in, and no analytics or ads.
+  </p>
+  <p>
+    You can export everything or delete your account from the Account page. The sample drinks you
+    can try without signing in stay in that tab.
+  </p>
   <h2>Estimates</h2>
   <p>
     Caffeine, sugar and active caffeine figures are estimates for your own tracking, not health

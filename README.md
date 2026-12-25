@@ -2,17 +2,25 @@
 
 Log packaged drinks in one tap. Compare caffeine, sugar and spending by brand, flavour or pack size. Built for Android first with SvelteKit, TypeScript and Bun.
 
-This is a **clickable design preview** with illustrative entries, prices and nutrition values. Reloading resets it. There are no accounts, uploads, storage or sync yet.
+- Tap a favourite to log it. Hold it to change the amount, price or time, or drag it to reorder.
+- See active caffeine through the day, coloured by your bedtime and daily limit.
+- Compare drinks, brands and spending over any period, and export everything.
+- Works offline, installs on your phone, and syncs between devices.
 
-## Try it locally
+## Run it
 
-With Bun installed, run `bun install --frozen-lockfile` and `bun run dev`, then open the local URL printed by Vite.
+You need [Bun](https://bun.sh) and a [Google sign-in client](https://console.cloud.google.com/auth/clients) with the redirect address `<ORIGIN>/api/auth/callback/google`.
 
-- Tap a favourite to log it, or hold to adjust the serving and price. **Add drink** offers the same controls without a long press.
-- Pick a log entry to edit or delete it. Use **Stats** to compare brands, flavours and pack sizes over a date range.
-- See estimated active caffeine over the last 24 hours on **Today**. The half-life is adjustable, and the figure is an estimate, not medical advice.
-- Open **Design system** at the bottom of the page for the shared components. The camera button shows an example confirmation flow, not live recognition.
+```sh
+bun install --frozen-lockfile
+cp .env.example .env   # then fill it in
+bun run dev
+```
 
-Run `bun run check`, `bun test` and `bun run build` to verify changes. For a phone preview, copy the generated `build/index.html` file to your device and open it in Chrome. See the [implementation plan](docs/plans/drinks-tracker.md) for later stages.
+You can look around with sample data without signing in, but the server still needs its settings to start. Only the addresses in `INVITED` can sign in, unless you set `OPEN_SIGN_UP=true`. Offline use and installing need HTTPS or `localhost`.
+
+For production, `bun run build` then `bun run start`. Data lives in one SQLite file at `DATABASE`.
+
+`bun run check` and `bun test` verify changes. The tests run the real sign-in against a pretend Google. See the [plan](docs/plans/drinks-tracker.md) for what's next.
 
 Product photos in `static/packs` come from [Blinkit](https://blinkit.com) and [Flipkart](https://www.flipkart.com). They belong to their respective owners and are not covered by the MIT licence. Each file is named after its drink's id.

@@ -67,6 +67,7 @@ small {
 }
 button,
 input,
+textarea,
 select {
   font: inherit;
   color: inherit;
@@ -274,6 +275,7 @@ label {
   font-weight: 600;
 }
 input:not([type='checkbox']),
+textarea,
 select {
   display: block;
   font-size: 16px;

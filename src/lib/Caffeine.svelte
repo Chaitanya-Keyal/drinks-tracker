@@ -1,6 +1,6 @@
 <script lang="ts">
   import { Zap, Settings2, X, Moon, Check, TriangleAlert } from '@lucide/svelte';
-  import { number, type Entry } from './demo';
+  import { number, type Entry } from './drinks';
   import {
     HOUR,
     bedtimeFor,
@@ -15,15 +15,19 @@
   let {
     entries,
     now,
-    habits = $bindable(),
-  }: { entries: Entry[]; now: Date; habits: Habits } = $props();
+    habits,
+    change,
+  }: { entries: Entry[]; now: Date; habits: Habits; change: (h: Habits) => void } = $props();
+  // Follows the slider while it moves. Only the final value is saved.
+  let sliding = $state<number>();
+  const halfLife = $derived(sliding ?? habits.halfLife);
   let settings: HTMLDialogElement;
   const time = $derived(now.getTime());
   const bed = $derived(bedtimeFor(time, habits.bedtime));
   // Show the last day, then what's still to come up to bedtime.
   const start = $derived(time - 24 * HOUR);
   const end = $derived(Math.max(bed, time + 3 * HOUR) + HOUR);
-  const curve = $derived(caffeineCurve(entries, now, habits.halfLife, end));
+  const curve = $derived(caffeineCurve(entries, now, halfLife, end));
   const points = $derived(
     curve.points.map((p) => ({ ...p, level: caffeineLevel(p.value, p.at, habits).level })),
   );
@@ -99,7 +103,11 @@
     <button class="icon" aria-label="Close" onclick={() => settings.close()}><X /></button>
   </div>
   <div class="fields">
-    <label>Usual bedtime<Clock bind:value={habits.bedtime} /></label>
+    <label>
+      Usual bedtime<Clock
+        bind:value={() => habits.bedtime, (bedtime) => change({ ...habits, bedtime })}
+      />
+    </label>
     <label>
       Daily limit (mg)<input
         type="number"
@@ -110,20 +118,25 @@
         value={habits.limit}
         onchange={(e) => {
           if (e.currentTarget.value && e.currentTarget.checkValidity())
-            habits.limit = e.currentTarget.valueAsNumber;
+            change({ ...habits, limit: e.currentTarget.valueAsNumber });
           else e.currentTarget.value = String(habits.limit);
         }}
       />
     </label>
   </div>
   <label>
-    Half-life: {habits.halfLife} hours<input
-      style:--fill="{((habits.halfLife - 2) / 6) * 100}%"
+    Half-life: {halfLife} hours<input
+      style:--fill="{((halfLife - 2) / 6) * 100}%"
       type="range"
       min="2"
       max="8"
       step="0.5"
-      bind:value={habits.halfLife}
+      value={halfLife}
+      oninput={(e) => (sliding = e.currentTarget.valueAsNumber)}
+      onchange={(e) => {
+        change({ ...habits, halfLife: e.currentTarget.valueAsNumber });
+        sliding = undefined;
+      }}
     />
     <span class="ends"><span>2 hours, fast</span><span>8 hours, slow</span></span>
   </label>

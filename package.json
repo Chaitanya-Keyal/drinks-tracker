@@ -7,17 +7,18 @@
 		"#lib/*": "./src/lib/*"
 	},
 	"scripts": {
-		"dev": "vite dev",
-		"build": "vite build",
-		"preview": "vite preview",
+		"dev": "bun --bun vite dev",
+		"build": "bun --bun vite build",
+		"start": "bun build/index.js",
 		"prepare": "svelte-kit sync",
 		"check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
 		"check:watch": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --watch"
 	},
 	"devDependencies": {
-		"@sveltejs/adapter-static": "^4.0.2",
+		"@sveltejs/adapter-node": "^6.0.8",
 		"@sveltejs/kit": "^3.2.0",
 		"@sveltejs/vite-plugin-svelte": "^7.3.1",
+		"@types/bun": "^1.5.0",
 		"svelte": "^5.57.3",
 		"svelte-check": "^4.7.8",
 		"typescript": "^6.0.3",
@@ -25,6 +26,9 @@
 	},
 	"dependencies": {
 		"@fontsource-variable/dm-sans": "^6.0.0",
-		"@lucide/svelte": "^1.96.0"
+		"@lucide/svelte": "^1.96.0",
+		"better-auth": "^1.7.32",
+		"idb": "^8.0.4",
+		"zod": "^4.6.7"
 	}
 }

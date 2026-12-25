@@ -1,0 +1,251 @@
+import { openDB, type DBSchema, type IDBPDatabase } from 'idb';
+import { demoEntries } from './demo';
+import { drinks as catalogue, type Drink, type Entry } from './drinks';
+import type { Change, Data, Habits, Kind, Pull, User } from './records';
+
+type Row = Change & { unsent?: boolean };
+type Edit = { [K in Kind]: { kind: K; id: string; data: Data[K] | null } }[Kind];
+interface Schema extends DBSchema {
+  rows: { key: [string, string]; value: Row };
+  meta: { key: string; value: User | number };
+}
+const key = (r: { kind: string; id: string }) => r.kind + ':' + r.id;
+const usual: Habits = { halfLife: 5, bedtime: '01:00', limit: 400 };
+// randomUUID only exists on https, and the app should also work on a plain local address.
+export const newId = () =>
+  crypto.randomUUID?.() ??
+  Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) =>
+    b.toString(16).padStart(2, '0'),
+  ).join('');
+
+/** Everything on this device. Changes are saved here first, then sent when there's a connection. */
+class Store {
+  mode = $state<'loading' | 'out' | 'demo' | 'in'>('loading');
+  status = $state<'saved' | 'saving' | 'offline' | 'expired'>('saved');
+  user = $state.raw<User>();
+  private rows = $state.raw(new Map<string, Row>());
+  private cursor = 0;
+  private db?: IDBPDatabase<Schema>;
+  private running?: Promise<void>;
+  private again = false;
+  private timer?: ReturnType<typeof setTimeout>;
+  private writes: Promise<unknown> = Promise.resolve();
+
+  private all<K extends Kind>(kind: K) {
+    const found: { id: string; data: Data[K] }[] = [];
+    for (const r of this.rows.values())
+      if (r.kind === kind && r.data !== null) found.push({ id: r.id, data: r.data as Data[K] });
+    return found;
+  }
+  private one<K extends Kind>(kind: K, id: string) {
+    return (this.rows.get(key({ kind, id }))?.data ?? undefined) as Data[K] | undefined;
+  }
+  private record = <K extends Kind>(kind: K): Record<string, Data[K]> =>
+    Object.fromEntries(this.all(kind).map((r) => [r.id, r.data]));
+
+  entries = $derived(
+    this.all('entry')
+      .map((r) => r.data)
+      .sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time)),
+  );
+  own = $derived(this.all('drink').map((r) => r.data));
+  drinks = $derived<Drink[]>([...catalogue, ...this.own]);
+  prices = $derived(this.record('price'));
+  ratings = $derived(this.record('rating'));
+  barcodes = $derived(this.record('barcode'));
+  habits = $derived(this.one('habits', 'mine') ?? usual);
+  favourites = $derived.by(() => {
+    const ids = this.one('favourites', 'mine') ?? catalogue.slice(0, 7).map((d) => d.id);
+    return ids.flatMap((id) => this.drinks.find((d) => d.id === id) ?? []);
+  });
+  unsent = $derived([...this.rows.values()].filter((r) => r.unsent).length);
+
+  /** Applies edits at once and returns a function that undoes them. */
+  change(edits: Edit[]) {
+    const before = edits.map((e) => ({ ...e, data: this.rows.get(key(e))?.data ?? null }) as Edit);
+    const next = new Map(this.rows);
+    const changed = edits.map((e): Row => {
+      // Later than the version it replaces, even if this device's clock is behind.
+      const updated = Math.max(Date.now(), (next.get(key(e))?.updated ?? 0) + 1);
+      const row = { ...$state.snapshot(e), updated, unsent: true } as Row;
+      next.set(key(e), row);
+      return row;
+    });
+    this.rows = next;
+    if (this.mode === 'in') {
+      this.status = 'saving';
+      this.write(changed);
+      clearTimeout(this.timer);
+      this.timer = setTimeout(() => this.sync(), 400);
+    }
+    return () => void this.change(before);
+  }
+  put<K extends Kind>(kind: K, id: string, data: Data[K] | null) {
+    return this.change([{ kind, id, data } as Edit]);
+  }
+
+  // In order, so an older version can't land on top of a newer one.
+  private write(rows: Row[], cursor?: number) {
+    this.writes = this.writes.then(async () => {
+      if (!this.db) return;
+      const tx = this.db.transaction(['rows', 'meta'], 'readwrite');
+      for (const r of rows) tx.objectStore('rows').put($state.snapshot(r) as Row);
+      if (cursor !== undefined) tx.objectStore('meta').put(cursor, 'cursor');
+      if (this.user) tx.objectStore('meta').put(this.user, 'user');
+      await tx.done;
+    });
+    // The server still gets the change if this device can't store it.
+    this.writes = this.writes.catch((e) => console.warn('Could not save on this device', e));
+    return this.writes;
+  }
+
+  async start() {
+    try {
+      this.db = await openDB<Schema>('pulltab', 1, {
+        upgrade(db) {
+          db.createObjectStore('rows', { keyPath: ['kind', 'id'] });
+          db.createObjectStore('meta');
+        },
+      });
+      const user = (await this.db.get('meta', 'user')) as User | undefined;
+      if (user) {
+        this.rows = new Map((await this.db.getAll('rows')).map((r) => [key(r), r]));
+        this.cursor = ((await this.db.get('meta', 'cursor')) as number) ?? 0;
+        this.user = user;
+        this.mode = 'in';
+      }
+    } catch (e) {
+      console.warn('No storage on this device', e);
+    }
+    await this.sync();
+    if (this.mode === 'loading') this.mode = 'out';
+  }
+
+  sync(): Promise<void> {
+    if (this.mode === 'demo' || this.mode === 'out') return Promise.resolve();
+    if (this.running) {
+      this.again = true;
+      return this.running;
+    }
+    this.running = this.exchange()
+      .catch(() => void (this.status = 'offline'))
+      .finally(() => {
+        this.running = undefined;
+        if (!this.again) return;
+        this.again = false;
+        return this.sync();
+      });
+    return this.running;
+  }
+  private async exchange() {
+    for (let more = true; more;) {
+      const sent = [...this.rows.values()].filter((r) => r.unsent).slice(0, 500);
+      const response = await fetch('/api/sync', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          user: this.user?.id,
+          since: this.cursor,
+          changes: sent.map(({ kind, id, data, updated }) => ({ kind, id, data, updated })),
+        }),
+      });
+      if (response.status === 401) {
+        if (this.user) this.status = 'expired';
+        return;
+      }
+      if (response.status === 409) {
+        // Someone else signed in on this device, so what's here isn't theirs.
+        await this.clear();
+        continue;
+      }
+      if (!response.ok) throw new Error(`Sync failed: ${response.status}`);
+      const pull: Pull = await response.json();
+      const next = new Map(this.rows);
+      const changed = new Map<string, Row>();
+      for (const s of sent) {
+        const now = next.get(key(s))!;
+        // It may have changed again while this was on its way.
+        if (now.updated === s.updated) changed.set(key(s), { ...now, unsent: undefined });
+      }
+      for (const c of pull.changes) {
+        const mine = changed.get(key(c)) ?? next.get(key(c));
+        if (!mine || c.updated > mine.updated) changed.set(key(c), c);
+      }
+      for (const [k, r] of changed) next.set(k, r);
+      if (changed.size) this.rows = next;
+      this.user = pull.user;
+      this.cursor = pull.cursor;
+      this.mode = 'in';
+      await this.write([...changed.values()], pull.cursor);
+      more = pull.more || sent.length === 500;
+    }
+    this.status = this.unsent ? 'saving' : 'saved';
+  }
+
+  private async clear() {
+    clearTimeout(this.timer);
+    this.rows = new Map();
+    this.cursor = 0;
+    this.user = undefined;
+    await this.writes;
+    if (!this.db) return;
+    const tx = this.db.transaction(['rows', 'meta'], 'readwrite');
+    tx.objectStore('rows').clear();
+    tx.objectStore('meta').clear();
+    await tx.done;
+  }
+
+  backup = () =>
+    JSON.stringify(
+      {
+        app: 'Pulltab',
+        exported: new Date().toISOString(),
+        records: [...this.rows.values()]
+          .filter((r) => r.data !== null)
+          .map(({ kind, id, data }) => ({ kind, id, data })),
+      },
+      null,
+      2,
+    );
+
+  demo(today: Date) {
+    this.rows = new Map(
+      demoEntries(today).map((data) => {
+        const row: Row = { kind: 'entry', id: data.id, data, updated: 1 };
+        return [key(row), row];
+      }),
+    );
+    this.mode = 'demo';
+  }
+  leaveDemo() {
+    this.rows = new Map();
+    this.mode = 'out';
+  }
+  async signIn() {
+    const response = await fetch('/api/auth/sign-in/social', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ provider: 'google', callbackURL: '/', errorCallbackURL: '/' }),
+    });
+    if (!response.ok) throw new Error(`Sign-in failed: ${response.status}`);
+    location.href = (await response.json()).url;
+  }
+  async signOut() {
+    const response = await fetch('/api/auth/sign-out', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: '{}',
+    });
+    if (!response.ok) throw new Error(`Sign-out failed: ${response.status}`);
+    await this.clear();
+    this.mode = 'out';
+  }
+  async deleteAccount() {
+    const response = await fetch('/api/account', { method: 'DELETE' });
+    if (!response.ok) throw new Error(`Deleting failed: ${response.status}`);
+    await this.clear();
+    this.mode = 'out';
+  }
+}
+export const store = new Store();
+export type { Entry };

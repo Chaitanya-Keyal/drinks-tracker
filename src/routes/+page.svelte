@@ -2,6 +2,9 @@
   import '@fontsource-variable/dm-sans';
   import './system.css';
   import { onMount, tick } from 'svelte';
+  import { browser } from '$app/env';
+  import { goto } from '$app/navigation';
+  import { page as route } from '$app/state';
   import {
     Plus,
     X,
@@ -11,12 +14,15 @@
     Refrigerator,
     History,
     ChevronRight,
-    Palette,
     Check,
     ArrowLeft,
   } from '@lucide/svelte';
-  import { drinks, day, number, totals, demoEntries, type Entry, type Drink } from '#lib/demo.ts';
-  import type { Habits } from '#lib/insights.ts';
+  import { drinks, day, number, totals, type Entry, type Drink } from '#lib/drinks.ts';
+  import { newId, store } from '#lib/store.svelte.ts';
+  import Account from '#lib/Account.svelte';
+  import DrinkForm from '#lib/DrinkForm.svelte';
+  import Logo from '#lib/Logo.svelte';
+  import SignIn from '#lib/SignIn.svelte';
   import Pack from '#lib/Pack.svelte';
   import Totals from '#lib/Totals.svelte';
   import Shelf from '#lib/Shelf.svelte';
@@ -33,26 +39,28 @@
     { name: 'History', icon: History },
     { name: 'Stats', icon: ChartNoAxesColumn },
   ];
-  let page = $state('Today');
+  const others = ['Account', 'Privacy and credits', 'Design system'];
+  // The page is in the address, so the phone's back button works.
+  const slug = (name: string) => name.toLowerCase().replaceAll(' ', '-');
+  const page = $derived.by(() => {
+    const hash = browser ? route.url.hash.slice(1) : '';
+    return [...pages.map((p) => p.name), ...others].find((n) => slug(n) === hash) ?? 'Today';
+  });
   let dark = $state(false);
-  let habits = $state<Habits>({ halfLife: 5, bedtime: '01:00', limit: 400 });
   let today = $state(new Date());
-  let entries = $state.raw<Entry[]>([]);
-  let favourites = $state.raw(drinks.slice(0, 7));
-  let prices = $state<Record<string, number>>({});
+  let problem = $state('');
+  const entries = $derived(store.entries);
   let historyDate = $state('');
   let active = $state.raw<Entry>();
+  let editing = $state.raw<Partial<Drink>>({});
   let dialog: HTMLDialogElement;
   let sheet = $state('');
   let toast: HTMLElement;
   let announcement = $state('');
   let undo = $state(() => {});
   let timeout: ReturnType<typeof setTimeout>;
-  const sorted = $derived(
-    [...entries].sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time)),
-  );
-  const current = $derived(sorted.filter((e) => e.date === day(0, today)));
-  const history = $derived(historyDate ? sorted.filter((e) => e.date === historyDate) : sorted);
+  const current = $derived(entries.filter((e) => e.date === day(0, today)));
+  const history = $derived(historyDate ? entries.filter((e) => e.date === historyDate) : entries);
   const groups = $derived.by(() => {
     const days = new Map<string, Entry[]>();
     for (const e of history) {
@@ -61,21 +69,51 @@
     }
     return [...days];
   });
+  // Older days appear on request, so years of history open quickly.
+  let shownDays = $state(30);
   const dateLabel = (date: Date) =>
     date.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
+  const ready = $derived(store.mode === 'in' || store.mode === 'demo');
+  const footer = $derived(
+    store.mode === 'demo'
+      ? 'Sample data'
+      : { saved: 'Saved', saving: 'Saving…', offline: 'Offline', expired: 'Signed out' }[
+          store.status
+        ],
+  );
   onMount(() => {
-    dark = matchMedia('(prefers-color-scheme:dark)').matches;
+    const saved = document.documentElement.dataset.theme;
+    dark = saved ? saved === 'dark' : matchMedia('(prefers-color-scheme:dark)').matches;
     today = new Date();
-    entries = demoEntries(today);
-    const timer = setInterval(() => (today = new Date()), 30000);
+    const query = new URLSearchParams(location.search);
+    problem = query.get('error') ?? '';
+    const wanted = query.get('open');
+    store.start().then(() => {
+      if (location.search) goto('/', { replaceState: true });
+      if (store.mode === 'in' && wanted === 'add') open('Add drink');
+      if (store.mode === 'in' && wanted === 'photo') open('Photo');
+    });
+    const timer = setInterval(() => {
+      today = new Date();
+      if (store.unsent) store.sync();
+    }, 30000);
+    const refresh = () => {
+      if (document.visibilityState !== 'visible') return;
+      today = new Date();
+      store.sync();
+    };
+    addEventListener('online', refresh);
+    document.addEventListener('visibilitychange', refresh);
     return () => {
       clearInterval(timer);
       clearTimeout(timeout);
+      removeEventListener('online', refresh);
+      document.removeEventListener('visibilitychange', refresh);
     };
   });
   function navigate(next: string) {
-    page = next;
-    window.scrollTo(0, 0);
+    if (next === page) window.scrollTo(0, 0);
+    else goto(next === 'Today' ? '/' : '/#' + slug(next)).then(() => window.scrollTo(0, 0));
   }
   async function open(title: string) {
     toast.hidePopover?.();
@@ -88,10 +126,12 @@
   function draft(d: Drink): Entry {
     const now = new Date();
     today = now;
+    const { ingredients: _, ...drink } = d;
     return {
-      drink: d,
+      id: newId(),
+      drink,
       fraction: 1,
-      price: prices[d.id] ?? d.price,
+      price: store.prices[d.id] ?? d.price,
       date: day(0, now),
       time: now.toTimeString().slice(0, 5),
     };
@@ -100,15 +140,13 @@
     active = existing ?? draft(d);
     open(existing ? 'Edit entry' : 'Log drink');
   }
-  function update(result: Entry[], message: string) {
-    const previousPrices = { ...prices };
-    const previous = entries;
-    entries = result;
+  type Edits = Parameters<typeof store.change>[0];
+  function update(edits: Edits, message: string) {
+    const back = store.change(edits);
     dialog.close();
     announcement = message;
     undo = () => {
-      entries = previous;
-      prices = previousPrices;
+      back();
       toast.hidePopover();
       announcement = 'Change undone';
     };
@@ -122,20 +160,33 @@
   }
   function save(next: Entry, usual: boolean) {
     today = new Date();
-    if (sheet === 'Edit entry')
-      update(
-        entries.map((e) => (e === active ? next : e)),
-        'Entry updated',
-      );
-    else update([next, ...entries], `${next.drink.name} logged`);
-    if (usual) prices[next.drink.id] = next.price;
+    const edits: Edits = [{ kind: 'entry', id: next.id, data: next }];
+    if (usual) edits.push({ kind: 'price', id: next.drink.id, data: next.price });
+    update(edits, sheet === 'Edit entry' ? 'Entry updated' : `${next.drink.name} logged`);
   }
+  function create(initial: Partial<Drink>) {
+    editing = initial;
+    open(initial.id ? 'Edit drink' : 'New drink');
+  }
+  // A new drink goes straight on to being logged, which is why it was added.
+  function saveDrink(drink: Omit<Drink, 'id'>) {
+    const saved = { ...drink, id: editing.id ?? newId() };
+    if (editing.id) return update([{ kind: 'drink', id: saved.id, data: saved }], 'Drink updated');
+    store.put('drink', saved.id, saved);
+    details(saved);
+  }
+  const favourite = (list: Drink[]) =>
+    store.put(
+      'favourites',
+      'mine',
+      list.map((d) => d.id),
+    );
   async function quick(d: Drink, source: HTMLElement) {
     const entry = draft(d);
-    update([entry, ...entries], `${d.name} logged`);
+    update([{ kind: 'entry', id: entry.id, data: entry }], `${d.name} logged`);
     if (matchMedia('(prefers-reduced-motion:reduce)').matches) return;
     await tick();
-    const dest = document.getElementById('today-' + current.indexOf(entry))?.querySelector('.pack');
+    const dest = document.getElementById('entry-' + entry.id)?.querySelector('.pack');
     const start = source.querySelector('.pack')?.getBoundingClientRect();
     if (!start || !dest) return;
     const end = dest.getBoundingClientRect();
@@ -149,13 +200,17 @@
       );
   }
   function toggle(d: Drink) {
-    favourites = favourites.includes(d) ? favourites.filter((f) => f !== d) : [...favourites, d];
+    const list = store.favourites;
+    favourite(list.some((f) => f.id === d.id) ? list.filter((f) => f.id !== d.id) : [...list, d]);
   }
 </script>
 
-<svelte:head><title>Pulltab · Drinks tracker preview</title></svelte:head>
-{#snippet logRow(e: Entry, index: number)}
-  <button class="row item" id="today-{index}" onclick={() => details(e.drink, e)}>
+<svelte:head>
+  <title>Pulltab</title>
+  <meta name="theme-color" content={dark ? '#202323' : '#ffffff'} />
+</svelte:head>
+{#snippet logRow(e: Entry)}
+  <button class="row item" id="entry-{e.id}" onclick={() => details(e.drink, e)}>
     <Pack drink={e.drink} />
     <span class="grow">
       {e.drink.name}<small>
@@ -170,151 +225,162 @@
   <div class="wrap row">
     <div class="row wordmark">
       <button class="brand row" onclick={() => navigate('Today')} aria-label="Pulltab home">
-        <svg width="38" height="42" viewBox="0 0 38 42" aria-hidden="true">
-          <path
-            fill="currentColor"
-            fill-rule="evenodd"
-            transform="rotate(27 19 21)"
-            d="M7 13A12 12 0 0 1 31 13V31Q31 40 22 40H16Q7 40 7 31Z M12 13A7 7 0 1 1 26 13V16Q26 19 23 19H15Q12 19 12 16Z M12 32Q19 27 26 32V34H12Z"
-          />
-          <circle cx="17" cy="25" r="3" fill="var(--paper)" />
-        </svg>Pulltab
-      </button><small>Demo</small>
+        <Logo />Pulltab
+      </button>{#if store.mode === 'demo'}<small>Demo</small>{/if}
     </div>
-    <nav aria-label="Main">
-      {#each pages as p}<button
-          aria-current={page === p.name ? 'page' : undefined}
-          onclick={() => navigate(p.name)}
-        >
-          <p.icon size={19} />{p.name}
-        </button>{/each}
-    </nav>
+    {#if ready}<nav aria-label="Main">
+        {#each pages as p}<button
+            aria-current={page === p.name ? 'page' : undefined}
+            onclick={() => navigate(p.name)}
+          >
+            <p.icon size={19} />{p.name}
+          </button>{/each}
+      </nav>{:else}<span></span>{/if}
     <div class="row actions">
       <button
         class="icon"
         aria-label={dark ? 'Light mode' : 'Dark mode'}
         onclick={() => {
           dark = !dark;
-          document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+          const theme = dark ? 'dark' : 'light';
+          document.documentElement.dataset.theme = theme;
+          localStorage.setItem('theme', theme);
         }}
       >
         {#if dark}<Sun size={21} />{:else}<Moon size={21} />{/if}
       </button>
-      <button class="primary" onclick={() => open('Add drink')}>
-        <Plus size={20} /> Add drink
-      </button>
+      {#if ready}<button class="primary" onclick={() => open('Add drink')}>
+          <Plus size={20} /> Add drink
+        </button>{/if}
     </div>
   </div>
 </header>
 <main class="wrap stack">
-  {#if page !== 'Stats'}
-    <div class="heading title">
-      <h1>{page}</h1>
-      {#if page === 'Today'}<span>{dateLabel(today)}</span>{:else if page === 'History'}
-        <Calendar label="Filter history by date" bind:value={historyDate} clear />
-      {/if}
-    </div>
-  {/if}
-  {#if page === 'Today'}
-    <Totals entries={current} limit={habits.limit} />
-    <div class="layout">
-      <Shelf
-        {favourites}
-        log={quick}
-        edit={(d) => details(d)}
-        reorder={(next) => (favourites = next)}
-        manage={() => open('Edit favourites')}
-      />
-      <div class="aside stack">
-        <Caffeine {entries} now={today} bind:habits />
-        <section>
-          <div class="heading">
-            <h2>Today’s log</h2>
-            <button class="link" onclick={() => navigate('History')}>
-              History <ChevronRight size={17} />
-            </button>
-          </div>
-          <div class="panel log">
-            {#each current as e, i (e)}{@render logRow(e, i)}{:else}<p>
-                Tap a favourite to log your first drink.
-              </p>{/each}
-          </div>
-        </section>
-      </div>
-    </div>
-  {:else if page === 'History'}
-    <div class="timeline">
-      <div class="stack">
-        {#each groups as [date, items]}
-          <section class="panel log history">
-            <div class="heading">
-              <h2>{dateLabel(new Date(date + 'T12:00'))}</h2>
-              <small>
-                {items.length}
-                {items.length === 1 ? 'drink' : 'drinks'}, {number(totals(items).caffeine)} mg
-              </small>
-            </div>
-            {#each items as e (e)}{@render logRow(e, history.indexOf(e))}{/each}
-          </section>
-        {:else}<p>No drinks on this date.</p>{/each}
-      </div>
-      <section class="panel weekly">
-        <h2>Last 7 days</h2>
-        <Week {entries} {today} bind:value={historyDate} />
-      </section>
-    </div>
-  {:else if page === 'Stats'}
-    <Stats {entries} {today} limit={habits.limit} />
-  {:else if page === 'Privacy and credits'}
-    <Privacy />
-  {:else}
-    <section class="panel stack">
-      <h2>Surface and type</h2>
-      <div class="row tokens">
-        {#each ['paper', 'wash', 'cold', 'ink', 'sub', 'accent', 'chart', 'ok', 'warn', 'high'] as token}<span>
-            <i style:background="var(--{token})"></i>{token}
-          </span>{/each}
-      </div>
-      <h1>DM Sans · 40</h1>
-      <h2>Shelf heading · 22</h2>
-      <div>Drink name · 16<small>Pack size · 13</small></div>
-      <p>4 px spacing scale · 22 px panels · 44 px minimum controls · 160 ms press feedback</p>
-    </section>
-    <Totals entries={current} limit={habits.limit} />
-    <div class="layout">
-      <Shelf
-        {favourites}
-        log={quick}
-        edit={(d) => details(d)}
-        reorder={(next) => (favourites = next)}
-        manage={() => open('Edit favourites')}
-      />
-      <section class="panel stack">
-        <h2>Components</h2>
-        <div class="row">
-          <button class="primary" onclick={() => open('Add drink')}>Add drink</button><button
-            class="link"
-            onclick={() => open('Photo preview')}
-          >
-            Photo preview
-          </button>
-        </div>
-        {#if current.length}{@render logRow(current[0], 0)}{/if}
-        <Week {entries} {today} />
-      </section>
-    </div>
-  {/if}
-  <footer class="heading">
-    <span class="grow">Sample data</span>
+  {#if store.mode === 'out' && page !== 'Privacy and credits'}
+    <SignIn error={problem} demo={() => store.demo(today)} />
     <button class="link" onclick={() => navigate('Privacy and credits')}>
       Privacy and credits
-    </button><button
-      class="link"
-      onclick={() => navigate(page === 'Design system' ? 'Today' : 'Design system')}
-    >
-      <Palette size={16} />{page === 'Design system' ? 'Today' : 'Design system'}
     </button>
-  </footer>
+  {:else if store.mode !== 'loading'}
+    {#if page !== 'Stats'}
+      <div class="heading title">
+        <h1>{page}</h1>
+        {#if page === 'Today'}<span>{dateLabel(today)}</span>{:else if page === 'History'}
+          <Calendar label="Filter history by date" bind:value={historyDate} clear />
+        {/if}
+      </div>
+    {/if}
+    {#if page === 'Today'}
+      <Totals entries={current} limit={store.habits.limit} />
+      <div class="layout">
+        <Shelf
+          favourites={store.favourites}
+          log={quick}
+          edit={(d) => details(d)}
+          reorder={favourite}
+          manage={() => open('Edit favourites')}
+        />
+        <div class="aside stack">
+          <Caffeine
+            {entries}
+            now={today}
+            habits={store.habits}
+            change={(h) => store.put('habits', 'mine', h)}
+          />
+          <section>
+            <div class="heading">
+              <h2>Today’s log</h2>
+              <button class="link" onclick={() => navigate('History')}>
+                History <ChevronRight size={17} />
+              </button>
+            </div>
+            <div class="panel log">
+              {#each current as e (e.id)}{@render logRow(e)}{:else}<p>
+                  Tap a favourite to log your first drink.
+                </p>{/each}
+            </div>
+          </section>
+        </div>
+      </div>
+    {:else if page === 'History'}
+      <div class="timeline">
+        <div class="stack">
+          {#each groups.slice(0, shownDays) as [date, items] (date)}
+            <section class="panel log history">
+              <div class="heading">
+                <h2>{dateLabel(new Date(date + 'T12:00'))}</h2>
+                <small>
+                  {items.length}
+                  {items.length === 1 ? 'drink' : 'drinks'}, {number(totals(items).caffeine)} mg
+                </small>
+              </div>
+              {#each items as e (e.id)}{@render logRow(e)}{/each}
+            </section>
+          {:else}<p>{historyDate ? 'No drinks on this date.' : 'Nothing logged yet.'}</p>{/each}
+          {#if groups.length > shownDays}<button class="link" onclick={() => (shownDays += 60)}>
+              Show older days
+            </button>{/if}
+        </div>
+        <section class="panel weekly">
+          <h2>Last 7 days</h2>
+          <Week {entries} {today} bind:value={historyDate} />
+        </section>
+      </div>
+    {:else if page === 'Stats'}
+      <Stats {entries} drinks={store.drinks} {today} limit={store.habits.limit} />
+    {:else if page === 'Privacy and credits'}
+      <Privacy />
+    {:else if page === 'Account' && store.mode === 'in'}
+      <Account />
+    {:else}
+      <section class="panel stack">
+        <h2>Surface and type</h2>
+        <div class="row tokens">
+          {#each ['paper', 'wash', 'cold', 'ink', 'sub', 'accent', 'chart', 'ok', 'warn', 'high'] as token}<span>
+              <i style:background="var(--{token})"></i>{token}
+            </span>{/each}
+        </div>
+        <h1>DM Sans · 40</h1>
+        <h2>Shelf heading · 22</h2>
+        <div>Drink name · 16<small>Pack size · 13</small></div>
+        <p>4 px spacing scale · 22 px panels · 44 px minimum controls · 160 ms press feedback</p>
+      </section>
+      <Totals entries={current} limit={store.habits.limit} />
+      <div class="layout">
+        <Shelf
+          favourites={store.favourites}
+          log={quick}
+          edit={(d) => details(d)}
+          reorder={favourite}
+          manage={() => open('Edit favourites')}
+        />
+        <section class="panel stack">
+          <h2>Components</h2>
+          <div class="row">
+            <button class="primary" onclick={() => open('Add drink')}>Add drink</button><button
+              class="link"
+              onclick={() => open('Photo')}
+            >
+              Photo
+            </button>
+          </div>
+          {#if current.length}{@render logRow(current[0])}{/if}
+          <Week {entries} {today} />
+        </section>
+      </div>
+    {/if}
+    <footer class="heading">
+      <span class="grow">{footer}</span>
+      {#if store.mode === 'in'}<button class="link" onclick={() => navigate('Account')}>
+          Account
+        </button>{:else}<button class="link" onclick={() => (store.leaveDemo(), navigate('Today'))}>
+          Sign in
+        </button>{/if}
+      <button class="link" onclick={() => navigate('Privacy and credits')}>
+        Privacy and credits
+      </button>
+    </footer>
+  {/if}
 </main>
 <dialog
   bind:this={dialog}
@@ -328,17 +394,19 @@
   </div>
   {#if sheet === 'Edit favourites' || sheet === 'Add drink'}
     <Picker
-      {prices}
-      {favourites}
-      recent={sorted.map((e) => e.drink)}
+      drinks={store.drinks}
+      prices={store.prices}
+      favourites={store.favourites}
+      recent={entries.map((e) => e.drink)}
       managing={sheet === 'Edit favourites'}
       pick={sheet === 'Edit favourites' ? toggle : (d) => details(d)}
-      scan={() => open('Photo preview')}
+      scan={() => open('Photo')}
+      create={(name) => create(name ? { name } : {})}
     />
     {#if sheet === 'Edit favourites'}<div class="done">
         <button class="primary" onclick={() => dialog.close()}>Done</button>
       </div>{/if}
-  {:else if sheet === 'Photo preview'}
+  {:else if sheet === 'Photo'}
     <p>Example only. The camera isn’t connected yet.</p>
     {#each [drinks[0], drinks[8], drinks[4]] as d}<button
         class="row item"
@@ -349,17 +417,21 @@
     <button class="link" onclick={() => open('Add drink')}>
       <ArrowLeft size={16} />Back to search
     </button>
+  {:else if sheet === 'New drink' || sheet === 'Edit drink'}
+    <DrinkForm
+      initial={editing}
+      save={saveDrink}
+      remove={editing.id
+        ? () => update([{ kind: 'drink', id: editing.id!, data: null }], 'Drink deleted')
+        : undefined}
+    />
   {:else if active && sheet}
     <EntryForm
       initial={active}
       {save}
-      {prices}
+      editDrink={(d) => create(store.own.find((o) => o.id === d.id) ?? d)}
       remove={sheet === 'Edit entry'
-        ? () =>
-            update(
-              entries.filter((e) => e !== active),
-              'Entry deleted',
-            )
+        ? () => update([{ kind: 'entry', id: active!.id, data: null }], 'Entry deleted')
         : undefined}
     />
   {/if}

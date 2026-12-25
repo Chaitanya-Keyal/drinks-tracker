@@ -1,0 +1,21 @@
+{
+  "id": "/",
+  "name": "Pulltab",
+  "short_name": "Pulltab",
+  "description": "Log drinks in one tap",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f5f4f0",
+  "theme_color": "#ffffff",
+  "categories": ["health", "lifestyle"],
+  "icons": [
+    { "src": "/icons/192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icons/512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/icons/maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Add drink", "url": "/?open=add", "icons": [{ "src": "/icons/192.png", "sizes": "192x192" }] },
+    { "name": "Take a photo", "url": "/?open=photo", "icons": [{ "src": "/icons/192.png", "sizes": "192x192" }] }
+  ]
+}

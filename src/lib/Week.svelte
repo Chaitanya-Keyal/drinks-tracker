@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { day, type Entry } from './demo';
+  import { day, type Entry } from './drinks';
   let {
     entries,
     today,

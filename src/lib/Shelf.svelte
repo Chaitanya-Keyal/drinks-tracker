@@ -2,7 +2,7 @@
   import { tick } from 'svelte';
   import { Plus, Pencil } from '@lucide/svelte';
   import Pack from './Pack.svelte';
-  import type { Drink } from './demo';
+  import { tallBottle, type Drink } from './drinks';
   let {
     favourites,
     log,
@@ -148,10 +148,7 @@
   {#if rows.length}
     <div class={['fridge', { sorting: drag }]} bind:this={fridge} {@attach guard}>
       {#each rows as row, i}
-        <div
-          class="shelf"
-          style:--room={row.some((d) => d.brand === 'Paper Boat' && d.ml > 400) ? 1.64 : 1.24}
-        >
+        <div class="shelf" style:--room={row.some(tallBottle) ? 1.64 : 1.24}>
           {#each row.map((d, j) => ({ d, index: i * 4 + j })) as { d, index } (d.id)}
             <button
               data-drink={d.id}

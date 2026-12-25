@@ -1,6 +1,6 @@
 <script lang="ts">
-  import { Search, Star, ChevronRight, Camera } from '@lucide/svelte';
-  import { drinks, type Drink } from './demo';
+  import { Search, Star, ChevronRight, Camera, Plus } from '@lucide/svelte';
+  import type { Drink } from './drinks';
   import Pack from './Pack.svelte';
   let {
     favourites,
@@ -9,7 +9,11 @@
     scan,
     recent,
     prices,
+    drinks,
+    create,
   }: {
+    drinks: Drink[];
+    create: (name: string) => void;
     prices: Record<string, number>;
     favourites: Drink[];
     managing: boolean;
@@ -20,7 +24,7 @@
   let query = $state('');
   const options = $derived(
     [...new Set([...recent.map((d) => d.id), ...drinks.map((d) => d.id)])]
-      .map((id) => drinks.find((d) => d.id === id)!)
+      .flatMap((id) => drinks.find((d) => d.id === id) ?? [])
       .filter((d) =>
         `${d.brand} ${d.name} ${d.ml} ml`.toLowerCase().includes(query.trim().toLowerCase()),
       ),
@@ -36,7 +40,7 @@
       aria-label="Search drinks or brands"
     />
   </label>
-  {#if !managing}<button class="primary icon" aria-label="Photo preview" onclick={scan}>
+  {#if !managing}<button class="primary icon" aria-label="Take a photo" onclick={scan}>
       <Camera />
     </button>{/if}
 </div>
@@ -52,11 +56,18 @@
         fill={favourites.some((f) => f.id === d.id) ? 'currentColor' : 'none'}
       />{:else}₹{prices[d.id] ?? d.price}<ChevronRight size={16} />{/if}
   </button>
-{:else}<p>No matching drinks in this demo.</p>{/each}
+{:else}<p>No match</p>{/each}
+{#if !managing}<button class="link new" onclick={() => create(query.trim())}>
+    <Plus size={17} /> New drink
+  </button>{/if}
 
 <style>
   .top {
     margin-bottom: 10px;
+  }
+  .new {
+    width: 100%;
+    margin-top: 8px;
   }
   .search {
     flex: 1;

@@ -1,26 +1,22 @@
-import adapter from '@sveltejs/adapter-static';
+import adapter from '@sveltejs/adapter-node';
 import { sveltekit } from '@sveltejs/kit/vite';
 import { defineConfig } from 'vite';
 
-// The design preview should also open directly on a phone without a server.
 export default defineConfig({
-  build: { assetsInlineLimit: Infinity },
+  ssr: { external: ['bun:sqlite'] },
   plugins: [
-    {
-      // The preview server keeps one etag for its whole life, so after a rebuild a reload
-      // would still show the old page. Always send the current one.
-      name: 'fresh-preview',
-      configurePreviewServer(server) {
-        server.middlewares.use((req, _res, next) => {
-          const { headers } = req as unknown as { headers: Record<string, unknown> };
-          delete headers['if-none-match'];
-          next();
-        });
-      },
-    },
     sveltekit({
       adapter: adapter(),
-      output: { bundleStrategy: 'inline' },
+      csp: {
+        directives: {
+          'default-src': ['self'],
+          'script-src': ['self', 'wasm-unsafe-eval'],
+          'style-src': ['self', 'unsafe-inline'],
+          'img-src': ['self', 'blob:', 'data:'],
+          'object-src': ['none'],
+          'base-uri': ['self'],
+        },
+      },
     }),
   ],
 });

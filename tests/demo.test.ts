@@ -1,9 +1,10 @@
 import { expect, test } from 'bun:test';
-import { drinks, totals, demoEntries, day } from '../src/lib/demo';
+import { demoEntries } from '../src/lib/demo';
+import { drinks, totals, day } from '../src/lib/drinks';
 
 test('a partial can scales nutrition, not the actual price', () => {
   const drink = drinks.find((d) => d.id === 'pink-xl')!;
-  const entry = { drink, fraction: 0.5, price: 359, date: '2026-12-26', time: '14:45' };
+  const entry = { id: 'a', drink, fraction: 0.5, price: 359, date: '2026-12-26', time: '14:45' };
   expect(totals([entry])).toEqual({ count: 1, caffeine: 80, price: 359, sugar: 21.5 });
   expect(totals([])).toEqual({ count: 0, caffeine: 0, price: 0, sugar: 0 });
 });
@@ -31,7 +32,14 @@ import {
   series,
   span,
 } from '../src/lib/insights';
-const entry = { drink: drinks[8], fraction: 0.5, price: 320, date: '2026-12-25', time: '22:00' };
+const entry = {
+  id: 'a',
+  drink: drinks[8],
+  fraction: 0.5,
+  price: 320,
+  date: '2026-12-25',
+  time: '22:00',
+};
 test('midnight does not reset caffeine and a half can decays over five hours', () => {
   const now = new Date('2026-12-26T03:00');
   const result = caffeineCurve([entry, { ...entry, date: '2026-12-26' }], now, 5);
