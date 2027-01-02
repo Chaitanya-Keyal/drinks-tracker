@@ -567,6 +567,9 @@ dialog .done {
     flex-basis: 100%;
     text-align: center;
   }
+  footer .grow:empty {
+    display: none;
+  }
 }
 @media (max-width: 380px) {
   header .primary {

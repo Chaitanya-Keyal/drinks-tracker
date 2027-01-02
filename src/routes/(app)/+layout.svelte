@@ -54,7 +54,14 @@
   let undo = $state(() => {});
   let timeout: ReturnType<typeof setTimeout>;
   const ready = $derived(store.mode === 'in');
-  const status = { saved: 'Saved', saving: 'Saving…', offline: 'Offline', expired: 'Signed out', refused: 'Not saved' };
+  // Only said when something needs attention.
+  const status = {
+    saved: '',
+    saving: '',
+    offline: 'Offline',
+    expired: 'Signed out',
+    refused: 'Not saved',
+  };
   onMount(() => {
     const saved = document.documentElement.dataset.theme;
     dark = saved ? saved === 'dark' : matchMedia('(prefers-color-scheme:dark)').matches;
