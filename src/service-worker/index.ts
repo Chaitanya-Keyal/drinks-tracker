@@ -39,7 +39,7 @@ self.addEventListener('fetch', (event) => {
 });
 // The newest page when the network answers quickly, otherwise the saved one.
 async function page(request: Request) {
-  const saved = await caches.match('/');
+  const saved = (await caches.match(new URL(request.url).pathname)) ?? (await caches.match('/'));
   try {
     return await fetch(request, saved ? { signal: AbortSignal.timeout(3000) } : {});
   } catch (error) {

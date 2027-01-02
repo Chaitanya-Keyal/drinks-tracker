@@ -1,6 +1,4 @@
 <script lang="ts">
-  import '@fontsource-variable/dm-sans';
-  import './system.css';
   import { onMount, tick } from 'svelte';
   import { browser } from '$app/env';
   import { goto } from '$app/navigation';
@@ -30,7 +28,7 @@
   import Week from '#lib/Week.svelte';
   import Caffeine from '#lib/Caffeine.svelte';
   import Calendar from '#lib/Calendar.svelte';
-  import Privacy from '#lib/Privacy.svelte';
+  import Links from '#lib/Links.svelte';
   import Photo from '#lib/Photo.svelte';
   import Picker from '#lib/Picker.svelte';
   import DrinkInfo from '#lib/DrinkInfo.svelte';
@@ -42,7 +40,7 @@
     { name: 'History', icon: History },
     { name: 'Stats', icon: ChartNoAxesColumn },
   ];
-  const others = ['Recap', 'Account', 'Privacy and credits', 'Design system'];
+  const others = ['Recap', 'Account', 'Design system'];
   // The page is in the address, so the phone's back button works.
   const slug = (name: string) => name.toLowerCase().replaceAll(' ', '-');
   const page = $derived.by(() => {
@@ -272,11 +270,9 @@
   </div>
 </header>
 <main class="wrap stack">
-  {#if store.mode === 'out' && page !== 'Privacy and credits'}
+  {#if store.mode === 'out'}
     <SignIn error={problem} demo={() => store.demo(today)} />
-    <button class="link" onclick={() => navigate('Privacy and credits')}>
-      Privacy and credits
-    </button>
+    <Links />
   {:else if store.mode !== 'loading'}
     {#if page !== 'Stats'}
       <div class="heading title">
@@ -354,8 +350,6 @@
       />
     {:else if page === 'Recap'}
       <Recap {entries} {today} ratings={store.ratings} />
-    {:else if page === 'Privacy and credits'}
-      <Privacy />
     {:else if page === 'Account' && store.mode === 'in'}
       <Account />
     {:else}
@@ -402,9 +396,7 @@
         </button>{:else}<button class="link" onclick={() => (store.leaveDemo(), navigate('Today'))}>
           Sign in
         </button>{/if}
-      <button class="link" onclick={() => navigate('Privacy and credits')}>
-        Privacy and credits
-      </button>
+      <Links />
     </footer>
   {/if}
 </main>

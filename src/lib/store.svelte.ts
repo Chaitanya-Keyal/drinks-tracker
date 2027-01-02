@@ -107,6 +107,8 @@ class Store {
   }
 
   async start() {
+    // Back from another page: everything is already here.
+    if (this.mode !== 'loading') return this.sync();
     try {
       this.db = await openDB<Schema>('pulltab', 1, {
         upgrade(db) {
