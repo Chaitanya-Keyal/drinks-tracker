@@ -1,6 +1,38 @@
 // Stands in for Google's token address, so tests run the app's real sign-in. The "code" is the
-// address to sign in as. Load it with `bun --preload ./tests/fake-google.ts`.
+// address to sign in as. Load it with `bun --preload ./tests/fake-services.ts`.
 const real = globalThis.fetch;
+const keys = await crypto.subtle.generateKey(
+  {
+    name: 'RSASSA-PKCS1-v1_5',
+    modulusLength: 2048,
+    publicExponent: new Uint8Array([1, 0, 1]),
+    hash: 'SHA-256',
+  },
+  true,
+  ['sign', 'verify'],
+);
+/** What the browser's account sheet hands over: a token signed by our pretend Google. */
+export async function googleToken(email: string, claims: object = {}) {
+  const now = Math.floor(Date.now() / 1000);
+  const body = `${part({ alg: 'RS256', typ: 'JWT', kid: 'test' })}.${part({
+    iss: 'https://accounts.google.com',
+    aud: 'id',
+    sub: 'google-' + email,
+    email,
+    email_verified: !email.startsWith('unverified'),
+    name: email.split('@')[0],
+    nonce: 'nonce',
+    iat: now,
+    exp: now + 3600,
+    ...claims,
+  })}`;
+  const signature = await crypto.subtle.sign(
+    'RSASSA-PKCS1-v1_5',
+    keys.privateKey,
+    Buffer.from(body),
+  );
+  return `${body}.${Buffer.from(signature).toString('base64url')}`;
+}
 const part = (value: object) => Buffer.from(JSON.stringify(value)).toString('base64url');
 globalThis.fetch = Object.assign(
   async (input: string | URL | Request, init?: RequestInit) => {
@@ -17,6 +49,10 @@ globalThis.fetch = Object.assign(
           : { matches: ['peach', 'berry'], brand: 'Monster', name: 'Ultra Peachy Keen' };
       const content = 'Here you go:\n```json\n' + JSON.stringify(reply) + '\n```';
       return Response.json({ choices: [{ message: { content } }] });
+    }
+    if (url === 'https://www.googleapis.com/oauth2/v3/certs') {
+      const key = await crypto.subtle.exportKey('jwk', keys.publicKey);
+      return Response.json({ keys: [{ ...key, kid: 'test', alg: 'RS256', use: 'sig' }] });
     }
     if (!url.startsWith('https://oauth2.googleapis.com/token')) return real(input, init);
     const body = String(init?.body ?? (input instanceof Request ? await input.text() : ''));

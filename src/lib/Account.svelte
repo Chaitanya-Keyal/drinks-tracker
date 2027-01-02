@@ -6,19 +6,11 @@
   let failed = $state('');
   let busy = $state(false);
   let ask = $state<'sign out' | 'delete'>('delete');
-  const status = $derived(
-    {
-      saved: 'Everything is saved',
-      saving: 'Saving…',
-      offline: 'Offline. Saved on this phone',
-      expired: 'Signed out. Sign in to keep saving',
-    }[store.status],
-  );
-  async function run(action: () => Promise<void>) {
+  async function run(action: () => Promise<unknown>) {
     busy = true;
     failed = '';
     try {
-      await action();
+      if ((await action()) === 'not_invited') failed = 'That account isn’t on the invite list.';
     } catch {
       failed = 'That needs a connection. Try again.';
     }
@@ -33,7 +25,7 @@
 
 <section class="panel">
   <h2>{store.user?.name}</h2>
-  <p>{store.user?.email}<br />{status}</p>
+  <p>{store.user?.email}</p>
   {#if failed}<p class="error" role="alert">{failed}</p>{/if}
   <div class="actions">
     {#if store.status === 'expired'}<button

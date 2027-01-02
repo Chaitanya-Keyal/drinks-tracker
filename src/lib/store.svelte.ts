@@ -1,5 +1,4 @@
 import { openDB, type DBSchema, type IDBPDatabase } from 'idb';
-import { demoEntries } from './demo';
 import { drinks as catalogue, flavour, type Drink, type Entry } from './drinks';
 import type { Change, Data, Habits, Kind, Pull, User } from './records';
 
@@ -19,8 +18,31 @@ export const newId = () =>
   ).join('');
 
 /** Everything on this device. Changes are saved here first, then sent when there's a connection. */
+/** The browser's own Google account chooser (FedCM). Fails where there isn't one. */
+async function accountSheet(clientId: string) {
+  if (!('IdentityCredential' in window)) return 'unavailable' as const;
+  const nonce = crypto.randomUUID();
+  const credential = (await navigator.credentials.get({
+    mediation: 'required',
+    identity: {
+      mode: 'active',
+      context: 'signin',
+      providers: [
+        {
+          configURL: 'https://accounts.google.com/gsi/fedcm.json',
+          clientId,
+          nonce,
+          params: { nonce },
+        },
+      ],
+    },
+  } as CredentialRequestOptions)) as (Credential & { token: string }) | null;
+  if (!credential?.token) throw new Error('No account chosen');
+  return { token: credential.token, nonce };
+}
+
 class Store {
-  mode = $state<'loading' | 'out' | 'demo' | 'in'>('loading');
+  mode = $state<'loading' | 'out' | 'in'>('loading');
   status = $state<'saved' | 'saving' | 'offline' | 'expired'>('saved');
   user = $state.raw<User>();
   private rows = $state.raw(new Map<string, Row>());
@@ -84,6 +106,14 @@ class Store {
     return this.change([{ kind, id, data } as Edit]);
   }
 
+  favour(list: Drink[]) {
+    return this.put(
+      'favourites',
+      'mine',
+      list.map((d) => d.id),
+    );
+  }
+
   /** Every size of a flavour shares one rating. */
   rate(drink: Drink, stars: number | null) {
     const same = [drink, ...this.drinks].filter((d) => flavour(d) === flavour(drink));
@@ -131,7 +161,7 @@ class Store {
   }
 
   sync(): Promise<void> {
-    if (this.mode === 'demo' || this.mode === 'out') return Promise.resolve();
+    if (this.mode === 'out') return Promise.resolve();
     if (this.running) {
       this.again = true;
       return this.running;
@@ -207,7 +237,7 @@ class Store {
   backup = () =>
     JSON.stringify(
       {
-        app: 'Pulltab',
+        app: 'PullTab',
         exported: new Date().toISOString(),
         records: [...this.rows.values()]
           .filter((r) => r.data !== null)
@@ -217,19 +247,7 @@ class Store {
       2,
     );
 
-  demo(today: Date) {
-    this.rows = new Map(
-      demoEntries(today).map((data) => {
-        const row: Row = { kind: 'entry', id: data.id, data, updated: 1 };
-        return [key(row), row];
-      }),
-    );
-    this.mode = 'demo';
-  }
-  leaveDemo() {
-    this.rows = new Map();
-    this.mode = 'out';
-  }
+  private sheetClosed = false;
   async signIn() {
     const response = await fetch('/api/auth/sign-in/social', {
       method: 'POST',
@@ -237,7 +255,32 @@ class Store {
       body: JSON.stringify({ provider: 'google', callbackURL: '/', errorCallbackURL: '/' }),
     });
     if (!response.ok) throw new Error(`Sign-in failed: ${response.status}`);
-    location.href = (await response.json()).url;
+    const { url } = await response.json();
+    const started = performance.now();
+    const clientId = new URL(url).searchParams.get('client_id')!;
+    const sheet = this.sheetClosed
+      ? 'unavailable'
+      : await accountSheet(clientId).catch(() => {
+          // A quick failure means the sheet never opened. Later, they probably closed it, so stay
+          // here, and use Google's page if they try again.
+          if (performance.now() - started < 1500) return 'unavailable' as const;
+          this.sheetClosed = true;
+          return 'closed' as const;
+        });
+    if (sheet === 'closed') return 'closed';
+    if (sheet !== 'unavailable') {
+      const signed = await fetch('/api/auth/sign-in/social', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ provider: 'google', idToken: sheet }),
+      });
+      if (signed.ok) {
+        await this.exchange();
+        return;
+      }
+      if ((await signed.text()).includes('not_invited')) return 'not_invited';
+    }
+    location.href = url;
   }
   async signOut() {
     const response = await fetch('/api/auth/sign-out', {

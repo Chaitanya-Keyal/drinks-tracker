@@ -28,7 +28,6 @@
     drinks: list,
     ratings,
     show,
-    recap,
   }: {
     entries: Entry[];
     today: Date;
@@ -36,7 +35,6 @@
     drinks: Drink[];
     ratings: Record<string, number>;
     show: (d: Drink) => void;
-    recap: () => void;
   } = $props();
   // Includes drinks that were logged and later deleted from the list.
   const drinks = $derived([
@@ -152,9 +150,9 @@
         </div>{/if}
     </div>
   </div>
-  <button class="recap row" onclick={recap}>
+  <a class="recap row" href="/recap">
     <span class="grow">{periodName(day(0, today).slice(0, 7))} recap</span><ChevronRight />
-  </button>
+  </a>
   <div class="split">
     <section class="panel trend">
       <div class="overview">
@@ -338,6 +336,8 @@
     isolation: isolate;
   }
   .recap {
+    font-weight: 660;
+    text-decoration: none;
     background: var(--paper);
     color: var(--accent);
     border: 1px solid var(--line);

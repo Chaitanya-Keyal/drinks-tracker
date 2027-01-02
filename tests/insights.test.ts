@@ -1,5 +1,4 @@
 import { expect, test } from 'bun:test';
-import { demoEntries } from '../src/lib/demo';
 import { drinks, totals, day } from '../src/lib/drinks';
 
 test('a partial can scales nutrition, not the actual price', () => {
@@ -12,9 +11,7 @@ test('a partial can scales nutrition, not the actual price', () => {
 test('local calendar days cross the year boundary at local midnight', () => {
   const now = new Date(2026, 0, 1, 0, 15);
   expect(day(-1, now)).toBe('2025-12-31');
-  const current = demoEntries(now).filter((e) => e.date === day(0, now));
-  expect(current.every((e) => e.time <= '00:15')).toBe(true);
-  expect(totals(current)).toEqual({ count: 3, caffeine: 138, sugar: 0, price: 235 });
+  expect(day(0, now)).toBe('2026-01-01');
 });
 
 test('the two Pipeline Punch sizes and Paper Boat flavours stay distinct', () => {

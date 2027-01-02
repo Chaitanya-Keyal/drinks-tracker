@@ -13,6 +13,8 @@ export default defineConfig({
           'script-src': ['self', 'wasm-unsafe-eval'],
           'style-src': ['self', 'unsafe-inline'],
           'img-src': ['self', 'blob:', 'data:'],
+          // The phone's own Google account sheet.
+          'connect-src': ['self', 'https://accounts.google.com/gsi/'],
           'object-src': ['none'],
           'base-uri': ['self'],
         },

@@ -6,10 +6,10 @@
     $props();
 </script>
 
-<svelte:head><title>{title} · Pulltab</title></svelte:head>
+<svelte:head><title>{title} · PullTab</title></svelte:head>
 <header>
   <div class="wrap row">
-    <a class="brand row" href="/" aria-label="Pulltab home"><Logo />Pulltab</a>
+    <a class="brand row" href="/" aria-label="PullTab home"><Logo />PullTab</a>
   </div>
 </header>
 <main class="wrap stack">

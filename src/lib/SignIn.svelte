@@ -2,7 +2,7 @@
   import { drinks } from './drinks';
   import { store } from './store.svelte';
   import Pack from './Pack.svelte';
-  let { error = '', demo }: { error?: string; demo: () => void } = $props();
+  let { error = '' }: { error?: string } = $props();
   let busy = $state(false);
   let failed = $state('');
   const message = $derived(
@@ -15,7 +15,9 @@
     busy = true;
     failed = '';
     try {
-      await store.signIn();
+      const result = await store.signIn();
+      if (result === 'not_invited') failed = 'That account isn’t on the invite list yet.';
+      if (result) busy = false;
     } catch {
       failed = navigator.onLine ? 'Couldn’t reach Google. Try again.' : 'You’re offline.';
       busy = false;
@@ -54,7 +56,6 @@
     </svg>
     Sign in with Google
   </button>
-  <button class="link" onclick={demo}>Try it with sample data</button>
 </section>
 
 <style>

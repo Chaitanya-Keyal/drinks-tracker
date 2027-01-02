@@ -1,7 +1,7 @@
 {
   "id": "/",
-  "name": "Pulltab",
-  "short_name": "Pulltab",
+  "name": "PullTab",
+  "short_name": "PullTab",
   "description": "Log drinks in one tap",
   "start_url": "/",
   "scope": "/",

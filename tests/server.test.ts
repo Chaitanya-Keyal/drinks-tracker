@@ -1,4 +1,4 @@
-import './fake-services';
+import { googleToken } from './fake-services';
 import { beforeEach, expect, test } from 'bun:test';
 import type { Database } from 'bun:sqlite';
 import { drinks } from '../src/lib/drinks';
@@ -125,6 +125,40 @@ test('Google sign-in lets invited people in, turns others away and keeps no toke
     const { to } = await signIn(auth, email);
     expect(to).toContain('error=not_invited');
   }
+  expect(db.query('SELECT email FROM user').all()).toEqual([{ email: 'ann@example.com' }]);
+});
+test('the browser’s account sheet follows the same rules', async () => {
+  const auth = await createAuth(db, config);
+  const send = async (email: string, claims = {}, nonce = 'nonce') => {
+    const idToken = { token: await googleToken(email, claims), nonce };
+    return auth.handler(
+      new Request(env.ORIGIN + '/api/auth/sign-in/social', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', origin: env.ORIGIN },
+        body: JSON.stringify({ provider: 'google', idToken }),
+      }),
+    );
+  };
+  const ann = await send('ann@example.com');
+  expect(ann.status).toBe(200);
+  const cookie = ann.headers.getSetCookie().map((c) => c.split(';')[0]);
+  const session = await auth.api.getSession({ headers: new Headers({ cookie: cookie.join('; ') }) });
+  expect(session?.user).toMatchObject({ email: 'ann@example.com', emailVerified: true });
+  // The same person as through Google's own page, and still no tokens kept.
+  await signIn(auth, 'ann@example.com');
+  expect(JSON.stringify(db.query('SELECT * FROM account').all())).not.toMatch(/secret|eyJ/);
+  for (const email of ['eve@example.com', 'unverified@example.com']) {
+    const turnedAway = await send(email);
+    expect(turnedAway.ok).toBe(false);
+    expect(await turnedAway.text()).toContain('not_invited');
+  }
+  for (const bad of [
+    await send('ann@example.com', { aud: 'another-app' }),
+    await send('ann@example.com', { iss: 'https://evil.example' }),
+    await send('ann@example.com', { exp: 1, iat: 1 }),
+    await send('ann@example.com', {}, 'replayed'),
+  ])
+    expect(bad.status).toBe(401);
   expect(db.query('SELECT email FROM user').all()).toEqual([{ email: 'ann@example.com' }]);
 });
 test('deleting an account leaves nothing behind', async () => {

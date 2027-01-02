@@ -15,7 +15,8 @@
   --gutter: clamp(16px, 4vw, 44px);
   --space: 24px;
   --speed: 160ms ease-out;
-  --safe: env(safe-area-inset-bottom, 0px);
+  /* The app draws behind Android's gesture bar. Its height doesn't change while scrolling. */
+  --safe: env(safe-area-max-inset-bottom, env(safe-area-inset-bottom, 0px));
   font:
     16px/1.4 'DM Sans Variable',
     system-ui,
@@ -139,23 +140,41 @@ svg {
   font-size: 14px;
   gap: 5px;
 }
-a.link {
+a.link,
+a.brand,
+nav a {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   min-height: 44px;
-  font-weight: 660;
   text-decoration: none;
+  transition:
+    background var(--speed),
+    scale var(--speed);
+  -webkit-tap-highlight-color: transparent;
+}
+a.link,
+nav a {
+  gap: 7px;
+  font-weight: 660;
 }
 a.brand {
   color: inherit;
-  text-decoration: none;
+}
+a:is(.link, .brand, nav *):active {
+  scale: 0.97;
 }
 .wrap {
   max-width: 1216px;
   margin: auto;
-  padding-inline: var(--gutter);
+  padding-inline: max(
+    var(--gutter),
+    env(safe-area-inset-left, 0px),
+    env(safe-area-inset-right, 0px)
+  );
 }
 header {
+  padding-top: env(safe-area-inset-top, 0px);
   background: var(--paper);
   border-bottom: 1px solid var(--line);
 }
@@ -176,13 +195,6 @@ header .wrap {
 .brand svg {
   color: var(--accent);
 }
-.wordmark {
-  gap: 10px;
-}
-.wordmark small {
-  color: var(--sub);
-  font-weight: 600;
-}
 .actions {
   justify-self: end;
   gap: 12px;
@@ -191,7 +203,7 @@ nav {
   display: flex;
   gap: 4px;
 }
-nav button {
+nav a {
   color: var(--sub);
   padding: 0 18px;
   border-radius: 14px;
@@ -271,16 +283,6 @@ footer.heading {
   padding-top: 12px;
   margin: 0;
   gap: 4px 20px;
-}
-.tokens {
-  flex-wrap: wrap;
-}
-.tokens i {
-  display: block;
-  width: 64px;
-  height: 64px;
-  border: 1px solid var(--line);
-  border-radius: 14px;
 }
 label {
   display: grid;
@@ -444,7 +446,7 @@ dialog .done {
 }
 @media (hover: hover) {
   .icon:not(.primary):hover,
-  nav button:not([aria-current]):hover {
+  nav a:not([aria-current]):hover {
     background: var(--cold);
   }
   .item:hover {
@@ -478,7 +480,7 @@ dialog .done {
   }
   nav {
     position: fixed;
-    bottom: 0;
+    bottom: calc(env(safe-area-inset-bottom, 0px) - var(--safe));
     inset-inline: 0;
     z-index: 4;
     background: var(--paper);
@@ -486,7 +488,7 @@ dialog .done {
     padding: 6px 12px calc(6px + var(--safe));
     justify-content: space-around;
   }
-  nav button {
+  nav a {
     flex-direction: column;
     gap: 2px;
     font-size: 13px;
@@ -497,7 +499,7 @@ dialog .done {
     background: none;
     color: var(--accent);
   }
-  nav button svg {
+  nav a svg {
     width: 22px;
     height: 22px;
   }
@@ -541,9 +543,6 @@ dialog .done {
   .brand {
     gap: 4px;
   }
-  .wordmark {
-    gap: 6px;
-  }
   .brand svg {
     width: 32px;
   }
@@ -582,9 +581,6 @@ dialog .done {
     font-size: 25px;
   }
 
-  .wordmark small {
-    display: none;
-  }
 }
 @media (prefers-reduced-motion: reduce) {
   *,
@@ -675,12 +671,6 @@ dialog .done {
 .panel {
   box-shadow: 0 5px 14px #00000004;
 }
-.wordmark small {
-  padding: 3px 8px;
-  background: var(--wash);
-  border-radius: 8px;
-  font-size: 12px;
-}
 .title h1 {
   font-weight: 850;
   letter-spacing: -0.065em;
@@ -697,10 +687,5 @@ dialog .done {
   }
   .layout {
     gap: 18px;
-  }
-}
-@media (max-width: 395px) {
-  .wordmark small {
-    display: none;
   }
 }

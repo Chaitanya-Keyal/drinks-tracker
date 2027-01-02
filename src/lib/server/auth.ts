@@ -10,7 +10,7 @@ export const invited = (config: Config, user: { email?: string; emailVerified?: 
 
 export async function createAuth(db: Database, config: Config) {
   const auth = betterAuth({
-    appName: 'Pulltab',
+    appName: 'PullTab',
     database: db,
     baseURL: config.origin,
     secret: config.secret,

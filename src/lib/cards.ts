@@ -103,7 +103,7 @@ export function cards(r: Recap, period: string): Card[] {
         [c.fillStyle] = colours;
         c.fillRect(0, 0, WIDTH, HEIGHT);
         c.fillStyle = colours[1];
-        write(c, 'Pulltab', EDGE, HEIGHT - 66, { size: 38 });
+        write(c, 'PullTab', EDGE, HEIGHT - 66, { size: 38 });
         const when = isYear(period) ? name : `${name} ${period.slice(0, 4)}`;
         write(c, when, WIDTH - EDGE, HEIGHT - 66, {
           size: 34,

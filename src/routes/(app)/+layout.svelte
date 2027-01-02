@@ -1,6 +1,5 @@
 <script lang="ts">
   import { onMount, tick } from 'svelte';
-  import { browser } from '$app/env';
   import { goto } from '$app/navigation';
   import { page as route } from '$app/state';
   import {
@@ -11,47 +10,38 @@
     ChartNoAxesColumn,
     Refrigerator,
     History,
-    ChevronRight,
     Check,
     ArrowLeft,
   } from '@lucide/svelte';
-  import { day, number, totals, type Entry, type Drink } from '#lib/drinks.ts';
+  import { day, type Entry, type Drink } from '#lib/drinks.ts';
+  import { setShell } from '#lib/shell.ts';
   import { newId, store } from '#lib/store.svelte.ts';
-  import Account from '#lib/Account.svelte';
   import DrinkForm from '#lib/DrinkForm.svelte';
   import Logo from '#lib/Logo.svelte';
   import SignIn from '#lib/SignIn.svelte';
-  import Pack from '#lib/Pack.svelte';
-  import Totals from '#lib/Totals.svelte';
-  import Shelf from '#lib/Shelf.svelte';
-  import Stats from '#lib/Stats.svelte';
-  import Week from '#lib/Week.svelte';
-  import Caffeine from '#lib/Caffeine.svelte';
-  import Calendar from '#lib/Calendar.svelte';
   import Links from '#lib/Links.svelte';
   import Photo from '#lib/Photo.svelte';
   import Picker from '#lib/Picker.svelte';
   import DrinkInfo from '#lib/DrinkInfo.svelte';
-  import Recap from '#lib/Recap.svelte';
   import EntryForm from '#lib/EntryForm.svelte';
 
+  let { children } = $props();
   const pages = [
-    { name: 'Today', icon: Refrigerator },
-    { name: 'History', icon: History },
-    { name: 'Stats', icon: ChartNoAxesColumn },
+    { name: 'Today', path: '/', icon: Refrigerator },
+    { name: 'History', path: '/history', icon: History },
+    { name: 'Stats', path: '/stats', icon: ChartNoAxesColumn },
   ];
-  const others = ['Recap', 'Account', 'Design system'];
-  // The page is in the address, so the phone's back button works.
-  const slug = (name: string) => name.toLowerCase().replaceAll(' ', '-');
-  const page = $derived.by(() => {
-    const hash = browser ? route.url.hash.slice(1) : '';
-    return [...pages.map((p) => p.name), ...others].find((n) => slug(n) === hash) ?? 'Today';
-  });
+  const titles: Record<string, string> = {
+    '/history': 'History',
+    '/stats': 'Stats',
+    '/recap': 'Recap',
+    '/account': 'Account',
+  };
+  const path = $derived(route.url.pathname);
   let dark = $state(false);
   let today = $state(new Date());
   let problem = $state('');
   const entries = $derived(store.entries);
-  let historyDate = $state('');
   let active = $state.raw<Entry>();
   let editing = $state.raw<Partial<Drink>>({});
   let editingCode: string | undefined;
@@ -63,28 +53,8 @@
   let announcement = $state('');
   let undo = $state(() => {});
   let timeout: ReturnType<typeof setTimeout>;
-  const current = $derived(entries.filter((e) => e.date === day(0, today)));
-  const history = $derived(historyDate ? entries.filter((e) => e.date === historyDate) : entries);
-  const groups = $derived.by(() => {
-    const days = new Map<string, Entry[]>();
-    for (const e of history) {
-      if (!days.has(e.date)) days.set(e.date, []);
-      days.get(e.date)!.push(e);
-    }
-    return [...days];
-  });
-  // Older days appear on request, so years of history open quickly.
-  let shownDays = $state(30);
-  const dateLabel = (date: Date) =>
-    date.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
-  const ready = $derived(store.mode === 'in' || store.mode === 'demo');
-  const footer = $derived(
-    store.mode === 'demo'
-      ? 'Sample data'
-      : { saved: 'Saved', saving: 'Saving…', offline: 'Offline', expired: 'Signed out' }[
-          store.status
-        ],
-  );
+  const ready = $derived(store.mode === 'in');
+  const status = { saved: 'Saved', saving: 'Saving…', offline: 'Offline', expired: 'Signed out' };
   onMount(() => {
     const saved = document.documentElement.dataset.theme;
     dark = saved ? saved === 'dark' : matchMedia('(prefers-color-scheme:dark)').matches;
@@ -115,10 +85,15 @@
       document.removeEventListener('visibilitychange', refresh);
     };
   });
-  function navigate(next: string) {
-    if (next === page) window.scrollTo(0, 0);
-    else goto(next === 'Today' ? '/' : '/#' + slug(next)).then(() => window.scrollTo(0, 0));
-  }
+  setShell({
+    get today() {
+      return today;
+    },
+    open,
+    details,
+    info,
+    quick,
+  });
   async function open(title: string) {
     toast.hidePopover?.();
     sheet = title;
@@ -187,12 +162,6 @@
     store.change(edits);
     details(saved);
   }
-  const favourite = (list: Drink[]) =>
-    store.put(
-      'favourites',
-      'mine',
-      list.map((d) => d.id),
-    );
   async function quick(d: Drink, source: HTMLElement) {
     const entry = draft(d);
     update([{ kind: 'entry', id: entry.id, data: entry }], `${d.name} logged`);
@@ -213,42 +182,26 @@
   }
   function toggle(d: Drink) {
     const list = store.favourites;
-    favourite(list.some((f) => f.id === d.id) ? list.filter((f) => f.id !== d.id) : [...list, d]);
+    store.favour(list.some((f) => f.id === d.id) ? list.filter((f) => f.id !== d.id) : [...list, d]);
   }
 </script>
 
 <svelte:head>
-  <title>Pulltab</title>
+  <title>{titles[path] ? `${titles[path]} · PullTab` : 'PullTab'}</title>
   <meta name="theme-color" content={dark ? '#202323' : '#ffffff'} />
 </svelte:head>
-{#snippet logRow(e: Entry)}
-  <button class="row item" id="entry-{e.id}" onclick={() => details(e.drink, e)}>
-    <Pack drink={e.drink} />
-    <span class="grow">
-      {e.drink.name}<small>
-        {number(e.drink.ml * e.fraction)} ml · {number(e.drink.caffeine * e.fraction)} mg caffeine
-      </small>
-    </span>
-    <span class="time">₹{number(e.price)}<small>{e.time}</small></span>
-    <ChevronRight size={16} />
-  </button>
-{/snippet}
 <header>
   <div class="wrap row">
-    <div class="row wordmark">
-      <button class="brand row" onclick={() => navigate('Today')} aria-label="Pulltab home">
-        <Logo />Pulltab
-      </button>{#if store.mode === 'demo'}<small>Demo</small>{/if}
-    </div>
+    <a class="brand row" href="/" aria-label="PullTab home"><Logo />PullTab</a>
     {#if ready}<nav aria-label="Main">
-        {#each pages as p}<button
-            aria-current={page === p.name || (page === 'Recap' && p.name === 'Stats')
+        {#each pages as p}<a
+            href={p.path}
+            aria-current={path === p.path || (path === '/recap' && p.path === '/stats')
               ? 'page'
               : undefined}
-            onclick={() => navigate(p.name)}
           >
             <p.icon size={19} />{p.name}
-          </button>{/each}
+          </a>{/each}
       </nav>{:else}<span></span>{/if}
     <div class="row actions">
       <button
@@ -271,131 +224,13 @@
 </header>
 <main class="wrap stack">
   {#if store.mode === 'out'}
-    <SignIn error={problem} demo={() => store.demo(today)} />
+    <SignIn error={problem} />
     <Links />
   {:else if store.mode !== 'loading'}
-    {#if page !== 'Stats'}
-      <div class="heading title">
-        <h1>{page}</h1>
-        {#if page === 'Today'}<span>{dateLabel(today)}</span>{:else if page === 'History'}
-          <Calendar label="Filter history by date" bind:value={historyDate} clear />
-        {/if}
-      </div>
-    {/if}
-    {#if page === 'Today'}
-      <Totals entries={current} limit={store.habits.limit} />
-      <div class="layout">
-        <Shelf
-          favourites={store.favourites}
-          log={quick}
-          edit={(d) => details(d)}
-          reorder={favourite}
-          manage={() => open('Edit favourites')}
-        />
-        <div class="aside stack">
-          <Caffeine
-            {entries}
-            now={today}
-            habits={store.habits}
-            change={(h) => store.put('habits', 'mine', h)}
-          />
-          <section>
-            <div class="heading">
-              <h2>Today’s log</h2>
-              <button class="link" onclick={() => navigate('History')}>
-                History <ChevronRight size={17} />
-              </button>
-            </div>
-            <div class="panel log">
-              {#each current as e (e.id)}{@render logRow(e)}{:else}<p>
-                  Tap a favourite to log your first drink.
-                </p>{/each}
-            </div>
-          </section>
-        </div>
-      </div>
-    {:else if page === 'History'}
-      <div class="timeline">
-        <div class="stack">
-          {#each groups.slice(0, shownDays) as [date, items] (date)}
-            <section class="panel log history">
-              <div class="heading">
-                <h2>{dateLabel(new Date(date + 'T12:00'))}</h2>
-                <small>
-                  {items.length}
-                  {items.length === 1 ? 'drink' : 'drinks'}, {number(totals(items).caffeine)} mg
-                </small>
-              </div>
-              {#each items as e (e.id)}{@render logRow(e)}{/each}
-            </section>
-          {:else}<p>{historyDate ? 'No drinks on this date.' : 'Nothing logged yet.'}</p>{/each}
-          {#if groups.length > shownDays}<button class="link" onclick={() => (shownDays += 60)}>
-              Show older days
-            </button>{/if}
-        </div>
-        <section class="panel weekly">
-          <h2>Last 7 days</h2>
-          <Week {entries} {today} bind:value={historyDate} />
-        </section>
-      </div>
-    {:else if page === 'Stats'}
-      <Stats
-        {entries}
-        drinks={store.drinks}
-        {today}
-        limit={store.habits.limit}
-        ratings={store.ratings}
-        show={info}
-        recap={() => navigate('Recap')}
-      />
-    {:else if page === 'Recap'}
-      <Recap {entries} {today} ratings={store.ratings} />
-    {:else if page === 'Account' && store.mode === 'in'}
-      <Account />
-    {:else}
-      <section class="panel stack">
-        <h2>Surface and type</h2>
-        <div class="row tokens">
-          {#each ['paper', 'wash', 'cold', 'ink', 'sub', 'accent', 'chart', 'ok', 'warn', 'high'] as token}<span>
-              <i style:background="var(--{token})"></i>{token}
-            </span>{/each}
-        </div>
-        <h1>DM Sans · 40</h1>
-        <h2>Shelf heading · 22</h2>
-        <div>Drink name · 16<small>Pack size · 13</small></div>
-        <p>4 px spacing scale · 22 px panels · 44 px minimum controls · 160 ms press feedback</p>
-      </section>
-      <Totals entries={current} limit={store.habits.limit} />
-      <div class="layout">
-        <Shelf
-          favourites={store.favourites}
-          log={quick}
-          edit={(d) => details(d)}
-          reorder={favourite}
-          manage={() => open('Edit favourites')}
-        />
-        <section class="panel stack">
-          <h2>Components</h2>
-          <div class="row">
-            <button class="primary" onclick={() => open('Add drink')}>Add drink</button><button
-              class="link"
-              onclick={() => camera.click()}
-            >
-              Photo
-            </button>
-          </div>
-          {#if current.length}{@render logRow(current[0])}{/if}
-          <Week {entries} {today} />
-        </section>
-      </div>
-    {/if}
+    {@render children()}
     <footer class="heading">
-      <span class="grow">{footer}</span>
-      {#if store.mode === 'in'}<button class="link" onclick={() => navigate('Account')}>
-          Account
-        </button>{:else}<button class="link" onclick={() => (store.leaveDemo(), navigate('Today'))}>
-          Sign in
-        </button>{/if}
+      <span class="grow">{status[store.status]}</span>
+      <a class="link" href="/account">Account</a>
       <Links />
     </footer>
   {/if}
