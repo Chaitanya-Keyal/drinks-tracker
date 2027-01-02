@@ -65,4 +65,9 @@ export const Push = z.object({
   changes: z.array(Change).max(500),
 });
 export type User = { id: string; name: string; email: string };
-export type Pull = { user: User; cursor: number; more: boolean; changes: Change[] };
+export type Pull = { user: User; cursor: number; more: boolean; changes: Change[] } & {
+  /** Changes the server wouldn't take, as kind:id. */
+  rejected: string[];
+  /** The device has seen more than the server now holds. */
+  restored: boolean;
+};

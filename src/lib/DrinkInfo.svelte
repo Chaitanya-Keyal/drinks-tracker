@@ -5,9 +5,7 @@
   import Pack from './Pack.svelte';
   import Stars from './Stars.svelte';
   import { store } from './store.svelte';
-  let { drink, log, edit }: { drink: Drink; log: () => void; edit?: () => void } = $props();
-  // The list has the ingredients. An entry only keeps the figures.
-  const d = $derived(store.drinks.find((o) => o.id === drink.id) ?? drink);
+  let { drink: d, log, edit }: { drink: Drink; log: () => void; edit?: () => void } = $props();
   const logged = $derived(store.entries.filter((e) => e.drink.id === d.id));
   const facts = $derived(
     [

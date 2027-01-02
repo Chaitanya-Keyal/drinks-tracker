@@ -10,7 +10,10 @@
     busy = true;
     failed = '';
     try {
-      if ((await action()) === 'not_invited') failed = 'That account isn’t on the invite list.';
+      const result = await action();
+      if (result === 'not_invited') failed = 'That account isn’t on the invite list.';
+      if (result === 'someone_else')
+        failed = `Sign in as ${store.user?.email} to save your changes, or sign out to drop them.`;
     } catch {
       failed = 'That needs a connection. Try again.';
     }

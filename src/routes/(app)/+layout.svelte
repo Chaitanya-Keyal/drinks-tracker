@@ -54,7 +54,7 @@
   let undo = $state(() => {});
   let timeout: ReturnType<typeof setTimeout>;
   const ready = $derived(store.mode === 'in');
-  const status = { saved: 'Saved', saving: 'Saving…', offline: 'Offline', expired: 'Signed out' };
+  const status = { saved: 'Saved', saving: 'Saving…', offline: 'Offline', expired: 'Signed out', refused: 'Not saved' };
   onMount(() => {
     const saved = document.documentElement.dataset.theme;
     dark = saved ? saved === 'dark' : matchMedia('(prefers-color-scheme:dark)').matches;
@@ -119,9 +119,11 @@
     active = existing ?? draft(d);
     open(existing ? 'Edit entry' : 'Log drink');
   }
-  let shown = $state.raw<Drink>();
+  let about = $state.raw<Drink>();
+  // The drink as it is now. An entry only keeps the figures it was logged with.
+  const shown = $derived(store.drinks.find((d) => d.id === about?.id) ?? about);
   function info(d: Drink) {
-    shown = d;
+    about = d;
     open('Drink details');
   }
   type Edits = Parameters<typeof store.change>[0];

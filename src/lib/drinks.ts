@@ -1,7 +1,7 @@
 import type { Drink, Entry } from './records';
 export type { Drink, Entry };
 /** The same drink in another size counts as the same flavour. */
-export const flavour = (d: Drink) => d.brand + ' ' + d.name;
+export const flavour = (d: Drink) => d.brand + '\n' + d.name;
 export const kindOf = (d: Drink) => d.kind ?? drinks.find((c) => c.id === d.id)?.kind;
 const bottled = (d: Drink) => (d.pack ? d.pack === 'bottle' : d.brand === 'Paper Boat');
 /**

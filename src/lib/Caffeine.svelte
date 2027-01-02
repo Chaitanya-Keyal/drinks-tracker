@@ -15,12 +15,13 @@
   let {
     entries,
     now,
-    habits,
+    habits: saved,
     change,
   }: { entries: Entry[]; now: Date; habits: Habits; change: (h: Habits) => void } = $props();
   // Follows the slider while it moves. Only the final value is saved.
   let sliding = $state<number>();
-  const halfLife = $derived(sliding ?? habits.halfLife);
+  const habits = $derived({ ...saved, halfLife: sliding ?? saved.halfLife });
+  const halfLife = $derived(habits.halfLife);
   let settings: HTMLDialogElement;
   const time = $derived(now.getTime());
   const bed = $derived(bedtimeFor(time, habits.bedtime));

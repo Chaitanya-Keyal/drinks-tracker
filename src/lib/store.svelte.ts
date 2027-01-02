@@ -9,6 +9,8 @@ interface Schema extends DBSchema {
   meta: { key: string; value: User | number };
 }
 const key = (r: { kind: string; id: string }) => r.kind + ':' + r.id;
+// Small enough for the server's size limit even when every change is a long one.
+const BATCH = 100;
 const usual: Habits = { halfLife: 5, bedtime: '01:00', limit: 400 };
 // randomUUID only exists on https, and the app should also work on a plain local address.
 export const newId = () =>
@@ -52,17 +54,20 @@ async function accountSheet(clientId: string) {
 /** Everything on this device. Changes are saved here first, then sent when there's a connection. */
 class Store {
   mode = $state<'loading' | 'out' | 'in'>('loading');
-  status = $state<'saved' | 'saving' | 'offline' | 'expired'>('saved');
+  status = $state<'saved' | 'saving' | 'offline' | 'expired' | 'refused'>('saved');
   user = $state.raw<User>();
   private rows = $state.raw(new Map<string, Row>());
   private cursor = 0;
   /** Goes up when this device is cleared, so an answer still on its way is ignored. */
   private holder = 0;
   private db?: IDBPDatabase<Schema>;
+  /** The app's other tabs. They start again when someone signs out. */
+  private tabs?: BroadcastChannel;
   private running?: Promise<void>;
   private again = false;
   private timer?: ReturnType<typeof setTimeout>;
   private writes: Promise<unknown> = Promise.resolve();
+  private missed = false;
 
   private all<K extends Kind>(kind: K) {
     const found: { id: string; data: Data[K] }[] = [];
@@ -136,11 +141,15 @@ class Store {
   private write(rows: Row[], cursor?: number) {
     this.writes = this.writes.then(async () => {
       if (!this.db) return;
+      // After a failed save, everything goes in again, or the cursor would skip what was missed.
+      const all = this.missed ? [...this.rows.values()] : rows;
+      this.missed = true;
       const tx = this.db.transaction(['rows', 'meta'], 'readwrite');
-      for (const r of rows) tx.objectStore('rows').put($state.snapshot(r) as Row);
+      for (const r of all) tx.objectStore('rows').put($state.snapshot(r) as Row);
       if (cursor !== undefined) tx.objectStore('meta').put(cursor, 'cursor');
       if (this.user) tx.objectStore('meta').put(this.user, 'user');
       await tx.done;
+      this.missed = false;
     });
     // The server still gets the change if this device can't store it.
     this.writes = this.writes.catch((e) => console.warn('Could not save on this device', e));
@@ -150,6 +159,8 @@ class Store {
   async start() {
     // Back from another page: everything is already here.
     if (this.mode !== 'loading') return this.sync();
+    this.tabs ??= new BroadcastChannel('pulltab');
+    this.tabs.onmessage = () => location.reload();
     try {
       this.db = await openDB<Schema>('pulltab', 1, {
         upgrade(db) {
@@ -157,11 +168,16 @@ class Store {
           db.createObjectStore('meta');
         },
       });
-      const user = (await this.db.get('meta', 'user')) as User | undefined;
+      const tx = this.db.transaction(['rows', 'meta']);
+      const [user, cursor, rows] = await Promise.all([
+        tx.objectStore('meta').get('user'),
+        tx.objectStore('meta').get('cursor'),
+        tx.objectStore('rows').getAll(),
+      ]);
       if (user) {
-        this.rows = new Map((await this.db.getAll('rows')).map((r) => [key(r), r]));
-        this.cursor = ((await this.db.get('meta', 'cursor')) as number) ?? 0;
-        this.user = user;
+        this.rows = new Map(rows.map((r) => [key(r), r]));
+        this.cursor = (cursor as number) ?? 0;
+        this.user = user as User;
         this.mode = 'in';
       }
     } catch (e) {
@@ -191,9 +207,10 @@ class Store {
     return this.running;
   }
   private async exchange() {
-    let holder = this.holder;
+    const { holder } = this;
+    let refused = new Set<string>();
     for (let more = true; more;) {
-      const sent = [...this.rows.values()].filter((r) => r.unsent).slice(0, 500);
+      const sent = [...this.rows.values()].filter((r) => r.unsent).slice(0, BATCH);
       const response = await fetch('/api/sync', {
         method: 'POST',
         signal: AbortSignal.timeout(30_000),
@@ -210,21 +227,32 @@ class Store {
         return;
       }
       if (response.status === 409) {
-        // Someone else signed in on this device, so what's here isn't theirs.
+        // Someone else signed in on this device, so what's here isn't theirs. It stays until its
+        // owner is back if any of it is still waiting to be sent.
+        const kept = (await this.db?.getAll('rows')) ?? [];
+        if (this.unsent || kept.some((r) => r.unsent)) {
+          this.status = 'expired';
+          return;
+        }
         await this.clear();
-        holder = this.holder;
-        continue;
+        location.reload();
+        return;
       }
       if (!response.ok) throw new Error(`Sync failed: ${response.status}`);
       const pull: Pull = await response.json();
       if (holder !== this.holder) return;
+      refused = new Set(pull.rejected);
       const next = new Map(this.rows);
       const changed = new Map<string, Row>();
       for (const s of sent) {
         const now = next.get(key(s))!;
         // It may have changed again while this was on its way.
-        if (now.updated === s.updated) changed.set(key(s), { ...now, unsent: undefined });
+        if (now.updated === s.updated && !refused.has(key(s)))
+          changed.set(key(s), { ...now, unsent: undefined });
       }
+      // The server went back to an older backup, so offer it everything this device has.
+      if (pull.restored)
+        for (const [k, r] of next) if (!changed.has(k)) changed.set(k, { ...r, unsent: true });
       for (const c of pull.changes) {
         const mine = changed.get(key(c)) ?? next.get(key(c));
         // On a tie the server's copy wins, so every device ends up with the same one.
@@ -237,9 +265,10 @@ class Store {
       this.cursor = pull.cursor;
       this.mode = 'in';
       await this.write([...changed.values()], pull.cursor);
-      more = pull.more || sent.length === 500;
+      more =
+        pull.more || pull.restored || (sent.length === BATCH && refused.size < BATCH);
     }
-    this.status = this.unsent ? 'saving' : 'saved';
+    this.status = refused.size ? 'refused' : this.unsent ? 'saving' : 'saved';
   }
 
   private async clear() {
@@ -254,6 +283,7 @@ class Store {
     tx.objectStore('rows').clear();
     tx.objectStore('meta').clear();
     await tx.done;
+    this.tabs?.postMessage('cleared');
   }
 
   backup = () =>
@@ -299,7 +329,7 @@ class Store {
       });
       if (signed.ok) {
         await this.exchange();
-        return;
+        return this.status === 'expired' ? 'someone_else' : undefined;
       }
       if ((await signed.text()).includes('not_invited')) return 'not_invited';
     }
@@ -316,7 +346,13 @@ class Store {
     this.mode = 'out';
   }
   async deleteAccount() {
-    const response = await fetch('/api/account', { method: 'DELETE' });
+    const response = await fetch('/api/account', {
+      method: 'DELETE',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ user: this.user?.id }),
+    });
+    // Someone else has signed in since, in another tab.
+    if (response.status === 409) return this.sync();
     if (!response.ok) throw new Error(`Deleting failed: ${response.status}`);
     await this.clear();
     this.mode = 'out';

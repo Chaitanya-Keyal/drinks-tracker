@@ -31,7 +31,8 @@ export function sync(db: Database, user: string, since: number, changes: Change[
       )
       .get(user)!;
     // A cursor from before a restored backup would hide everything saved since.
-    if (since > last) since = 0;
+    const restored = since > last;
+    if (restored) since = 0;
     let seq = last,
       room = MOST - total;
     const known = db.query<{ updated: number }, [string, string, string]>(
@@ -40,12 +41,12 @@ export function sync(db: Database, user: string, since: number, changes: Change[
     const save = db.query(`INSERT INTO records (user, kind, id, data, updated, seq)
       VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (user, kind, id)
       DO UPDATE SET data = excluded.data, updated = excluded.updated, seq = excluded.seq`);
-    let rejected = 0;
+    const rejected: string[] = [];
     for (const { kind, id, data, updated } of changes) {
       const checked = data === null ? null : kinds[kind].safeParse(data);
       const old = known.get(user, kind, id);
       if ((checked && !checked.success) || (!old && --room < 0)) {
-        rejected++;
+        rejected.push(kind + ':' + id);
         continue;
       }
       if (old && old.updated >= updated) continue;
@@ -58,6 +59,7 @@ export function sync(db: Database, user: string, since: number, changes: Change[
       .all(user, since, PAGE);
     return {
       rejected,
+      restored,
       cursor: rows.at(-1)?.seq ?? since,
       more: rows.length === PAGE,
       changes: rows.map(({ kind, id, data, updated }) => ({

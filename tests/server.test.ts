@@ -12,7 +12,7 @@ const env = {
   AUTH_SECRET: 'x'.repeat(32),
   GOOGLE_CLIENT_ID: 'id',
   GOOGLE_CLIENT_SECRET: 'secret',
-  INVITED: 'Ann@Example.com, ben@example.com',
+  INVITED: 'Ann@Example.com, ben@example.com, unverified@example.com',
 };
 const config = readConfig(env);
 let db: Database;
@@ -63,7 +63,7 @@ test('bad records are skipped without blocking the good ones', () => {
     change('e4', { ...entry, drink: { ...drink, caffeine: undefined } }),
     price('red', 1e9, 1),
   ]);
-  expect(result.rejected).toBe(4);
+  expect(result.rejected).toEqual(['entry:e2', 'entry:e3', 'entry:e4', 'price:red']);
   expect(result.changes.map((c) => c.id)).toEqual(['e1']);
 });
 test('a long history arrives in pages, and a stale cursor starts again', () => {
@@ -74,7 +74,8 @@ test('a long history arrives in pages, and a stale cursor starts again', () => {
   const second = sync(db, 'ann', first.cursor, []);
   expect([second.changes.length, second.more]).toEqual([200, false]);
   // As after restoring a backup that is older than the phone.
-  expect(sync(db, 'ann', 5000, []).changes.length).toBe(1000);
+  expect(sync(db, 'ann', 5000, [])).toMatchObject({ restored: true, cursor: 1000 });
+  expect(second.restored).toBe(false);
 });
 test('photos stop at the daily limit and start again the next day', () => {
   const uses = (day: string) => [1, 2, 3].map(() => usePhoto(db, 'ann', 2, day));
@@ -156,7 +157,7 @@ test('the browser’s account sheet follows the same rules', async () => {
     await send('ann@example.com', { aud: 'another-app' }),
     await send('ann@example.com', { iss: 'https://evil.example' }),
     await send('ann@example.com', { exp: 1, iat: 1 }),
-    await send('ann@example.com', {}, 'replayed'),
+    await send('ann@example.com', {}, 'mismatched'),
   ])
     expect(bad.status).toBe(401);
   expect(db.query('SELECT email FROM user').all()).toEqual([{ email: 'ann@example.com' }]);
@@ -174,7 +175,9 @@ test('deleting an account leaves nothing behind', async () => {
   expect(await auth.api.getSession({ headers })).toBeNull();
 });
 test('a session in use is renewed in the browser as well as on the server', async () => {
-  Object.assign(process.env, env, { DATABASE: ':memory:' });
+  // Never whatever this computer's own settings point to.
+  for (const name in process.env) if (name.endsWith('_FILE')) delete process.env[name];
+  Object.assign(process.env, env, { DATABASE: ':memory:', OPEN_SIGN_UP: '' });
   const { app, signedIn } = await import('../src/lib/server/index');
   const { auth, db } = await app();
   const { cookie } = await signIn(auth, 'ann@example.com');

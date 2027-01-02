@@ -38,6 +38,7 @@
     const reading = label;
     URL.revokeObjectURL(preview);
     preview = URL.createObjectURL(photo);
+    if (!reading) found = undefined;
     problem = '';
     busy = reading ? 'Reading the label…' : 'Looking…';
     try {
@@ -46,7 +47,8 @@
       });
       const code = await readBarcode(image);
       if (turn !== latest) return;
-      barcode = code ?? barcode;
+      // The label step is the same pack. Anything else starts again.
+      barcode = code ?? (reading ? barcode : undefined);
       const drink = store.drinks.find((d) => d.id === store.barcodes[code ?? '']);
       if (drink) return pick(drink);
       const result = await identify(
