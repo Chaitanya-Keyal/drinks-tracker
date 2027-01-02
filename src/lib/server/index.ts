@@ -16,9 +16,13 @@ export const app = () => (started ??= start());
 
 export async function signedIn(request: Request) {
   const { auth, config } = await app();
-  const session = await auth.api.getSession({ headers: request.headers });
+  const { response: session, headers } = await auth.api.getSession({
+    headers: request.headers,
+    returnHeaders: true,
+  });
   // Checked every time, so taking someone off the list takes effect at once.
   if (!session || !invited(config, session.user)) return;
   const { id, name, email } = session.user;
-  return { id, name, email };
+  // A session is renewed as it's used. The browser only hears about it through these cookies.
+  return { user: { id, name, email }, cookies: headers };
 }

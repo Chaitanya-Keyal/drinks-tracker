@@ -244,8 +244,8 @@
           <div>
             <dt>Usually every</dt>
             <dd>
-              {#if usual.every}{number(Number(usual.every.toFixed(1)))}
-                {usual.every === 1 ? 'day' : 'days'}{:else}–{/if}
+              {#if usual.every}{number(usual.every, 1)}
+                {number(usual.every, 1) === '1' ? 'day' : 'days'}{:else}–{/if}
             </dd>
           </div>
           <div>

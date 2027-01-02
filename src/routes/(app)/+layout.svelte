@@ -156,8 +156,13 @@
   // A new drink goes straight on to being logged, which is why it was added.
   function saveDrink(drink: Omit<Drink, 'id'>) {
     const saved = { ...drink, id: editing.id ?? newId() };
-    if (editing.id) return update([{ kind: 'drink', id: saved.id, data: saved }], 'Drink updated');
     const edits: Edits = [{ kind: 'drink', id: saved.id, data: saved }];
+    if (editing.id) {
+      // A new price replaces the one kept by "Use this price next time".
+      if (saved.price !== editing.price && saved.id in store.prices)
+        edits.push({ kind: 'price', id: saved.id, data: null });
+      return update(edits, 'Drink updated');
+    }
     if (editingCode) edits.push({ kind: 'barcode', id: editingCode, data: saved.id });
     store.change(edits);
     details(saved);

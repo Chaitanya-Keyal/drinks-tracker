@@ -16,7 +16,10 @@
     }
     busy = false;
   }
-  function signOut() {
+  async function signOut() {
+    busy = true;
+    if (store.unsent) await store.sync();
+    busy = false;
     if (!store.unsent) return run(() => store.signOut());
     ask = 'sign out';
     dialog.showModal();

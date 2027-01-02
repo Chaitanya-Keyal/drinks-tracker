@@ -67,8 +67,8 @@
   <div class="row top">
     <div class="stand"><Pack drink={{ id: 'new', ml: 330, ...d } as Drink} /></div>
     <div class="grow">
-      <label>Brand<input required maxlength="60" bind:value={d.brand} /></label>
-      <label>Name<input required maxlength="80" bind:value={d.name} /></label>
+      <label>Brand<input required pattern=".*\S.*" maxlength="60" bind:value={d.brand} /></label>
+      <label>Name<input required pattern=".*\S.*" maxlength="80" bind:value={d.name} /></label>
     </div>
   </div>
   <div class="grid">

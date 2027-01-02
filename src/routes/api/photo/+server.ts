@@ -5,7 +5,7 @@ import { app, signedIn } from '#lib/server/index.ts';
 import { ask, Photo } from '#lib/server/photo.ts';
 
 export async function POST({ request }) {
-  const user = await signedIn(request);
+  const { user } = (await signedIn(request)) ?? {};
   if (!user) return json({ message: 'Sign in to search by photo.' }, { status: 401 });
   const { db, config } = await app();
   if (!config.vision) return json({ message: 'Photo search isn’t set up.' }, { status: 503 });

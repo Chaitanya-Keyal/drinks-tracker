@@ -37,13 +37,14 @@ self.addEventListener('fetch', (event) => {
   else if (files.has(url.pathname))
     event.respondWith(caches.match(url.pathname).then((hit) => hit ?? fetch(request)));
 });
-// The newest page when the network answers quickly, otherwise the saved one.
+// The newest page when the server answers quickly, otherwise the saved one.
 async function page(request: Request) {
   const saved = (await caches.match(new URL(request.url).pathname)) ?? (await caches.match('/'));
-  try {
-    return await fetch(request, saved ? { signal: AbortSignal.timeout(3000) } : {});
-  } catch (error) {
-    if (saved) return saved;
-    throw error;
-  }
+  if (!saved) return fetch(request);
+  const newest = fetch(request).then(
+    (response) => (response.status < 500 ? response : saved),
+    () => saved,
+  );
+  const late = new Promise<Response>((done) => setTimeout(done, 3000, saved));
+  return Promise.race([newest, late]);
 }

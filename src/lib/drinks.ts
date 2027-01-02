@@ -190,6 +190,6 @@ export function totals(entries: Pick<Entry, 'drink' | 'price' | 'fraction'>[]) {
     { count: 0, price: 0, sugar: 0, caffeine: 0 },
   );
 }
-export function number(value: number) {
-  return value.toLocaleString('en-IN', { maximumFractionDigits: 2 });
+export function number(value: number, decimals = 2) {
+  return value.toLocaleString('en-IN', { maximumFractionDigits: decimals });
 }

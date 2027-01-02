@@ -17,7 +17,6 @@ export const newId = () =>
     b.toString(16).padStart(2, '0'),
   ).join('');
 
-/** Everything on this device. Changes are saved here first, then sent when there's a connection. */
 /** The browser's own Google account chooser (FedCM). Fails where there isn't one. */
 async function accountSheet(clientId: string) {
   if (!('IdentityCredential' in window)) return 'unavailable' as const;
@@ -50,12 +49,15 @@ async function accountSheet(clientId: string) {
   return { token: token.startsWith('{') ? (JSON.parse(token).id_token as string) : token, nonce };
 }
 
+/** Everything on this device. Changes are saved here first, then sent when there's a connection. */
 class Store {
   mode = $state<'loading' | 'out' | 'in'>('loading');
   status = $state<'saved' | 'saving' | 'offline' | 'expired'>('saved');
   user = $state.raw<User>();
   private rows = $state.raw(new Map<string, Row>());
   private cursor = 0;
+  /** Goes up when this device is cleared, so an answer still on its way is ignored. */
+  private holder = 0;
   private db?: IDBPDatabase<Schema>;
   private running?: Promise<void>;
   private again = false;
@@ -165,7 +167,10 @@ class Store {
     } catch (e) {
       console.warn('No storage on this device', e);
     }
-    await this.sync();
+    const synced = this.sync();
+    // Only someone new to this device has to wait for the server.
+    if (this.mode === 'in') return;
+    await synced;
     if (this.mode === 'loading') this.mode = 'out';
   }
 
@@ -186,10 +191,12 @@ class Store {
     return this.running;
   }
   private async exchange() {
+    let holder = this.holder;
     for (let more = true; more;) {
       const sent = [...this.rows.values()].filter((r) => r.unsent).slice(0, 500);
       const response = await fetch('/api/sync', {
         method: 'POST',
+        signal: AbortSignal.timeout(30_000),
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({
           user: this.user?.id,
@@ -197,6 +204,7 @@ class Store {
           changes: sent.map(({ kind, id, data, updated }) => ({ kind, id, data, updated })),
         }),
       });
+      if (holder !== this.holder) return;
       if (response.status === 401) {
         if (this.user) this.status = 'expired';
         return;
@@ -204,10 +212,12 @@ class Store {
       if (response.status === 409) {
         // Someone else signed in on this device, so what's here isn't theirs.
         await this.clear();
+        holder = this.holder;
         continue;
       }
       if (!response.ok) throw new Error(`Sync failed: ${response.status}`);
       const pull: Pull = await response.json();
+      if (holder !== this.holder) return;
       const next = new Map(this.rows);
       const changed = new Map<string, Row>();
       for (const s of sent) {
@@ -217,7 +227,9 @@ class Store {
       }
       for (const c of pull.changes) {
         const mine = changed.get(key(c)) ?? next.get(key(c));
-        if (!mine || c.updated > mine.updated) changed.set(key(c), c);
+        // On a tie the server's copy wins, so every device ends up with the same one.
+        if (!mine || c.updated > mine.updated || (c.updated === mine.updated && !mine.unsent))
+          changed.set(key(c), c);
       }
       for (const [k, r] of changed) next.set(k, r);
       if (changed.size) this.rows = next;
@@ -231,6 +243,7 @@ class Store {
   }
 
   private async clear() {
+    this.holder++;
     clearTimeout(this.timer);
     this.rows = new Map();
     this.cursor = 0;

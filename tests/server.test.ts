@@ -173,3 +173,19 @@ test('deleting an account leaves nothing behind', async () => {
     expect(db.query(`SELECT * FROM ${table}`).all()).toEqual([]);
   expect(await auth.api.getSession({ headers })).toBeNull();
 });
+test('a session in use is renewed in the browser as well as on the server', async () => {
+  Object.assign(process.env, env, { DATABASE: ':memory:' });
+  const { app, signedIn } = await import('../src/lib/server/index');
+  const { auth, db } = await app();
+  const { cookie } = await signIn(auth, 'ann@example.com');
+  const request = new Request(env.ORIGIN, { headers: { cookie } });
+  expect((await signedIn(request))?.cookies.getSetCookie()).toEqual([]);
+  const soon = new Date(Date.now() + 10 * 86400000).toISOString();
+  db.run('UPDATE session SET expiresAt = ?', [soon]);
+  const renewed = await signedIn(request);
+  expect(renewed?.user.email).toBe('ann@example.com');
+  expect(renewed?.cookies.getSetCookie().join()).toContain('session_token=');
+  // Off the invite list means out at once.
+  db.run("UPDATE user SET email = 'eve@example.com'");
+  expect(await signedIn(request)).toBeUndefined();
+});
