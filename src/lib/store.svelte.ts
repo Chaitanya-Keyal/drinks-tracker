@@ -29,16 +29,25 @@ async function accountSheet(clientId: string) {
       context: 'signin',
       providers: [
         {
-          configURL: 'https://accounts.google.com/gsi/fedcm.json',
+          configURL: 'https://accounts.google.com/gsi/fedcm/config/active.json',
           clientId,
           nonce,
-          params: { nonce },
+          fields: ['name', 'email', 'picture'],
+          // What Google's own button sends. It refuses requests without these.
+          params: {
+            response_type: 'id_token',
+            scope: 'email profile openid',
+            ss_domain: location.origin,
+            nonce,
+          },
         },
       ],
     },
   } as CredentialRequestOptions)) as (Credential & { token: string }) | null;
   if (!credential?.token) throw new Error('No account chosen');
-  return { token: credential.token, nonce };
+  // Google sends either the token itself or JSON around it.
+  const { token } = credential;
+  return { token: token.startsWith('{') ? (JSON.parse(token).id_token as string) : token, nonce };
 }
 
 class Store {
@@ -260,10 +269,11 @@ class Store {
     const clientId = new URL(url).searchParams.get('client_id')!;
     const sheet = this.sheetClosed
       ? 'unavailable'
-      : await accountSheet(clientId).catch(() => {
-          // A quick failure means the sheet never opened. Later, they probably closed it, so stay
-          // here, and use Google's page if they try again.
-          if (performance.now() - started < 1500) return 'unavailable' as const;
+      : await accountSheet(clientId).catch((e) => {
+          // An error from Google, or a quick failure, means the sheet can't be used. Otherwise they
+          // probably closed it, so stay here, and use Google's page if they try again.
+          if (e.name === 'IdentityCredentialError' || performance.now() - started < 1500)
+            return 'unavailable' as const;
           this.sheetClosed = true;
           return 'closed' as const;
         });
